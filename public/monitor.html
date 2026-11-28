@@ -7,7 +7,7 @@
   <meta name="description" content="盘中追踪强势龙头的大额抛压与承接，东方财富 3 秒逐笔聚合，识别强承接、承接中与抛压失控。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1019'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23f0c46a'%3E龙%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css?v=1.0.13" />
-  <link rel="stylesheet" href="monitor.css?v=1.0.1" />
+  <link rel="stylesheet" href="monitor.css?v=1.0.3" />
 </head>
 <body class="monitor-page">
   <div class="bg-grid"></div>
@@ -44,12 +44,13 @@
         <div class="hero-copy">
           <div class="eyebrow">INTRADAY ORDER FLOW · 3S AGGREGATE</div>
           <h1>盘中承接监控</h1>
-          <p>追踪实时强势龙头中的大额抛压与承接：每次抛压之后，是否有大额买盘接力把价格接住。</p>
+          <p>只监控前一交易日筛选出的情绪龙头与趋势龙头：追踪大额抛压与承接，观察每次抛压之后是否有大额买盘把价格接住。</p>
           <div class="hero-tags">
-            <span><i></i>实时涨幅前 6</span>
-            <span><i></i>成交额前 6</span>
-            <span><i></i>3 秒逐笔聚合</span>
+            <span><i></i>情绪龙头前 12 + 趋势龙头前 12</span>
+            <span><i></i>Tushare 选股</span>
+            <span><i></i>东方财富 3 秒逐笔</span>
           </div>
+          <div class="watchlist-meta" id="watchlistMeta">监控池加载中…</div>
         </div>
         <div class="market-box">
           <div class="market-top">
@@ -62,8 +63,8 @@
       </section>
 
       <div class="source-banner">
-        <span class="source-badge">实时数据源</span>
-        <p>东方财富公开行情接口 · 3 秒逐笔聚合。用于识别大额抛压/承接的代理指标，<b>不是逐笔委托或 Level-2</b>，接口非官方、可能限流；仅作研究，不构成投资建议。</p>
+        <span class="source-badge">数据源</span>
+        <p>监控池来自 <b>Tushare 前一交易日情绪龙头前 12 + 趋势龙头前 12（去重）</b>；实时逐笔来自东方财富公开接口 · 3 秒聚合。大额抛压/承接是代理指标，<b>不是逐笔委托或 Level-2</b>，接口非官方、可能限流；仅作研究，不构成投资建议。</p>
       </div>
 
       <div id="errorBanner" class="monitor-error" hidden></div>
@@ -86,8 +87,8 @@
         <section class="monitor-panel list-panel">
           <div class="panel-head monitor-list-head">
             <div>
-              <h2>强势股承接榜</h2>
-              <p class="card-sub">大额卖压 → 大额承接 · 按承接评分排序</p>
+              <h2>前日龙头承接榜</h2>
+              <p class="card-sub">情绪前12 + 趋势前12 · 按今日承接评分排序</p>
             </div>
             <span id="listCount" class="head-tag">—</span>
           </div>
@@ -119,7 +120,7 @@
         <div class="monitor-method-grid">
           <article>
             <h3>监控池</h3>
-            <p>实时涨幅前 6 + 成交额前 6（涨幅 ≥5%、成交额 ≥1 亿、换手 ≥1%）的 A 股，排除 ST/退市。数据为东方财富实时快照。</p>
+            <p>只取前一交易日筛选出的情绪龙头前 12 + 趋势龙头前 12，去重合并；默认成交额≥1亿、换手≥5%，排除 ST/新股/北交所，不再实时扫描全市场。</p>
           </article>
           <article>
             <h3>大额抛压</h3>
@@ -148,6 +149,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="monitor.js?v=1.0.1"></script>
+  <script src="monitor.js?v=1.0.4"></script>
 </body>
 </html>

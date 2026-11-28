@@ -13,6 +13,11 @@
 .hero-tags { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 13px; color: var(--muted-2); font-size: 10px; }
 .hero-tags span { display: inline-flex; align-items: center; gap: 5px; }
 .hero-tags i { width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
+.watchlist-meta {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 11px; padding: 4px 9px;
+  border: 1px solid rgba(240, 196, 106, 0.18); border-radius: 6px;
+  color: var(--gold); background: rgba(240, 196, 106, 0.04); font-size: 9.5px; letter-spacing: 0.2px;
+}
 .market-box {
   flex: none; min-width: 245px; padding: 14px 16px; border-radius: 13px;
   border: 1px solid var(--line); background: linear-gradient(150deg, rgba(18, 27, 42, 0.9), rgba(9, 14, 22, 0.9));
@@ -123,6 +128,7 @@
 .m-name .code { font-family: var(--num); font-size: 9px; color: var(--muted-2); font-weight: 400; letter-spacing: 0.5px; }
 .m-price-line { font-family: var(--num); font-size: 10.5px; margin-top: 2px; display: flex; gap: 7px; align-items: baseline; }
 .m-price-line .price { color: var(--text); }
+.m-pick { font-size: 8.5px; color: var(--gold); margin-top: 2px; letter-spacing: 0.2px; }
 .m-status {
   font-size: 9px; padding: 3px 6px; border-radius: 5px; white-space: nowrap; border: 1px solid transparent;
 }

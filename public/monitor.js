@@ -85,7 +85,7 @@
   }
 
   function intervalMs() {
-    return state.data?.market?.isOpen ? 5000 : 60000;
+    return state.data?.market?.isOpen ? 8000 : 60000;
   }
 
   async function load(manual) {
@@ -152,7 +152,11 @@
       : delayed
         ? '交易时段 · 最近逐笔行情延迟'
         : `${market.label} · 最近时段回放`;
-    $('#marketSub').textContent = `数据窗口 ${d.leaders[0]?.windowStart || '—'}–${d.lastTickTime || '—'} · ${d.leaders.length} 只强势股`;
+    $('#marketSub').textContent = `数据窗口 ${d.leaders[0]?.windowStart || '—'}–${d.lastTickTime || '—'} · ${d.leaders.length} 只前日龙头`;
+    const w = d.watchlist;
+    $('#watchlistMeta').textContent = w
+      ? `监控池：${fmtDate(w.date)} 情绪前 ${w.limitPerMode || 12} + 趋势前 ${w.limitPerMode || 12} · 去重 ${w.count} 只 · 会话 ${fmtDate(w.sessionDate || w.date)}`
+      : '监控池：—';
     const top = $('#topStatus');
     top.classList.remove('error', 'warn');
     if (live) {
@@ -173,7 +177,7 @@
     const s = d.summary || {};
     const last = d.leaders[0] || {};
     const cards = [
-      { label: '监控标的', value: s.count || 0, unit: '只', sub: '实时涨幅前6 + 成交额前6', cls: '' },
+      { label: '监控标的', value: s.count || 0, unit: '只', sub: `前日情绪前12 + 趋势前12 · 去重`, cls: '' },
       { label: '强承接', value: s.strong || 0, unit: '只', sub: '多波抛压被大额买盘接住', cls: 'strong' },
       { label: '承接中', value: s.absorbing || 0, unit: '只', sub: '出现有效承接', cls: 'absorbing' },
       { label: '抛压失控', value: s.uncontrolled || 0, unit: '只', sub: '大额卖压未被承接', cls: 'danger' },
@@ -237,6 +241,8 @@
     const meta = STATUS_META[x.status] || { cls: 'neutral' };
     const pctCls = pctClass(x.quote.pct);
     const selected = x.code === state.selected ? 'selected' : '';
+    const pickText = (x.pick?.modes || []).map((m) => `${m.label}#${m.rank}`).join(' · ');
+    const pickTitle = (x.pick?.modes || []).map((m) => `${m.label}第${m.rank}名 ${m.score}分`).join('；');
     return `<article class="m-card status-${meta.cls} ${selected}" data-code="${escAttr(x.code)}" tabindex="0" role="button"
       aria-label="${escAttr(`${x.name}，${x.status}，承接评分 ${x.score}`)}" title="${escAttr((x.reasons || []).join('；'))}">
       <div class="m-top">
@@ -244,6 +250,7 @@
         <div class="m-ident">
           <div class="m-name">${esc(x.name)}<span class="code">${esc(x.code)}</span></div>
           <div class="m-price-line"><span class="price">${fmtPrice(x.quote.price)}</span><span class="${pctCls}">${fmtPct(x.quote.pct)}</span></div>
+          <div class="m-pick" title="${escAttr(pickTitle)}">${esc(pickText || '前日龙头')}</div>
         </div>
         <span class="m-status ${meta.cls}">${esc(x.status)}</span>
         <div class="m-score"><b>${x.score.toFixed(1)}</b><small>承接分</small></div>
@@ -322,6 +329,9 @@
         </div>
       </div>
       <div class="d-reasons">
+        ${(item.pick?.modes || [])
+          .map((m) => `<p>· 前日${m.label}龙头 #${m.rank} · ${m.score}分 · ${m.boardLabel}</p>`)
+          .join('')}
         ${(item.reasons || []).map((r) => `<p>· ${esc(r)}</p>`).join('')}
         <p>· 成交额 ${item.quote.amountYi}亿 · 换手 ${item.quote.turnover}% · 逐笔 ${item.tickCount} 笔（${item.windowStart || '—'}–${item.windowEnd || '—'}）</p>
       </div>
@@ -459,6 +469,10 @@
     $('#lastUpdate').textContent = `${label} ${time}${next}`;
   }
 
+  function fmtDate(d) {
+    if (!d) return '—';
+    return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+  }
   function fmtPrice(v) {
     if (v == null || !Number.isFinite(Number(v))) return '—';
     return Number(v).toFixed(2);
