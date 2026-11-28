@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>盘中承接监控 · 龙渊</title>
+  <meta name="description" content="盘中追踪强势龙头的大额抛压与承接，东方财富 3 秒逐笔聚合，识别强承接、承接中与抛压失控。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1019'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23f0c46a'%3E龙%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css?v=1.0.12" />
+  <link rel="stylesheet" href="monitor.css?v=1.0.0" />
+</head>
+<body class="monitor-page">
+  <div class="bg-grid"></div>
+  <div class="bg-glow one"></div>
+  <div class="bg-glow two"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="./" aria-label="返回龙头股筛选">
+          <div class="brand-mark">龙</div>
+          <div class="brand-text">
+            <div class="brand-name">龙渊 <span>LONGYUAN</span></div>
+            <div class="brand-sub">盘中承接监控</div>
+          </div>
+        </a>
+        <div class="topbar-right">
+          <a href="./" class="nav-link">龙头筛选</a>
+          <a href="#monitor-method" class="nav-link">口径说明</a>
+          <div class="status-chip" id="topStatus">
+            <span class="pulse-dot"></span>
+            <span id="topStatusText">连接行情…</span>
+          </div>
+          <button id="refreshBtn" class="btn-ghost" title="立即刷新">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 1 0-2.34 5.66"/><path d="M20 5v6h-6"/></svg>
+            刷新
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap monitor-wrap">
+      <section class="monitor-hero">
+        <div class="hero-copy">
+          <div class="eyebrow">INTRADAY ORDER FLOW · 3S AGGREGATE</div>
+          <h1>盘中承接监控</h1>
+          <p>追踪实时强势龙头中的大额抛压与承接：每次抛压之后，是否有大额买盘接力把价格接住。</p>
+          <div class="hero-tags">
+            <span><i></i>实时涨幅前 6</span>
+            <span><i></i>成交额前 6</span>
+            <span><i></i>3 秒逐笔聚合</span>
+          </div>
+        </div>
+        <div class="market-box">
+          <div class="market-top">
+            <span id="marketPill" class="market-pill">休市</span>
+            <span id="marketClock" class="market-clock">—</span>
+          </div>
+          <div class="market-main" id="marketLabel">等待行情</div>
+          <div class="market-sub" id="marketSub">正在获取实时快照…</div>
+        </div>
+      </section>
+
+      <div class="source-banner">
+        <span class="source-badge">实时数据源</span>
+        <p>东方财富公开行情接口 · 3 秒逐笔聚合。用于识别大额抛压/承接的代理指标，<b>不是逐笔委托或 Level-2</b>，接口非官方、可能限流；仅作研究，不构成投资建议。</p>
+      </div>
+
+      <div id="errorBanner" class="monitor-error" hidden></div>
+
+      <section id="summaryGrid" class="monitor-summary"></section>
+
+      <section class="monitor-controls">
+        <div class="filter-chips" id="filterRow" role="tablist" aria-label="按承接状态筛选"></div>
+        <div class="control-right">
+          <label class="auto-toggle">
+            <input type="checkbox" id="autoToggle" checked />
+            <span class="switch"></span>
+            自动刷新
+          </label>
+          <span id="lastUpdate" class="update-text">等待数据</span>
+        </div>
+      </section>
+
+      <div class="monitor-layout">
+        <section class="monitor-panel list-panel">
+          <div class="panel-head monitor-list-head">
+            <div>
+              <h2>强势股承接榜</h2>
+              <p class="card-sub">大额卖压 → 大额承接 · 按承接评分排序</p>
+            </div>
+            <span id="listCount" class="head-tag">—</span>
+          </div>
+          <div id="monitorList" class="monitor-list">
+            <div class="monitor-loading">
+              <span></span>
+              <p>正在拉取实时逐笔与盘口…</p>
+            </div>
+          </div>
+        </section>
+
+        <aside class="monitor-panel detail-panel" id="detailPanel">
+          <div class="detail-placeholder">
+            <div class="placeholder-mark">承</div>
+            <h3>选择左侧股票</h3>
+            <p>查看分时走势、抛压波次与逐笔大单明细。</p>
+          </div>
+        </aside>
+      </div>
+
+      <section id="monitor-method" class="monitor-method">
+        <div class="section-head">
+          <div>
+            <h2>指标口径</h2>
+            <p>大额成交与承接的近似判定</p>
+          </div>
+          <span class="head-tag">PROXY MODEL</span>
+        </div>
+        <div class="monitor-method-grid">
+          <article>
+            <h3>监控池</h3>
+            <p>实时涨幅前 6 + 成交额前 6（涨幅 ≥5%、成交额 ≥1 亿、换手 ≥1%）的 A 股，排除 ST/退市。数据为东方财富实时快照。</p>
+          </article>
+          <article>
+            <h3>大额抛压</h3>
+            <p>以 3 秒聚合成交额、成交笔数与单笔均额识别大额方向性成交；连续大额卖出形成抛压波次。</p>
+          </article>
+          <article>
+            <h3>承接判定</h3>
+            <p>抛压波次后 60 秒内出现大额主动买盘，买入额达到抛压的一定比例，且价格从波次低点修复，则记为一次有效承接。</p>
+          </article>
+          <article>
+            <h3>状态与局限</h3>
+            <p>强承接/承接中/抛压失控只是盘口代理信号；3 秒聚合无法还原单笔委托，接口可能延迟、断流或限流，需结合分时与板块判断。</p>
+          </article>
+        </div>
+        <div class="monitor-disclaimer">
+          <p><b>数据源：</b>东方财富 push2 实时快照与成交明细（约 3 秒聚合）。本功能不依赖 Tushare 实时权限；Tushare 仍用于日线榜单与龙虎榜。公开接口可能变更或限制访问。</p>
+          <p><b>合规提示：</b>请确认数据源使用条款；本页仅用于研究和复盘，不构成投资建议。休市时展示最近可得交易时段的逐笔回放，不是实时行情。</p>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>龙渊 LONGYUAN · 盘中承接监控</span>
+        <span>REALTIME SOURCE · EASTMONEY PUBLIC API</span>
+      </footer>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="monitor.js?v=1.0.1"></script>
+</body>
+</html>

@@ -184,6 +184,12 @@ h1, h2, h3, p { margin: 0; }
 .topbar-right { display: flex; align-items: center; gap: 12px; }
 .nav-link { color: var(--muted); font-size: 12px; padding: 6px 4px; transition: color 0.2s; }
 .nav-link:hover { color: var(--gold); }
+.monitor-link { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); }
+.monitor-link:hover { color: var(--gold-2); }
+.live-dot {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--green);
+  box-shadow: 0 0 0 0 rgba(33, 199, 149, 0.5); animation: pulse 2.2s infinite;
+}
 .status-chip {
   display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--muted);
   border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px;
@@ -849,6 +855,7 @@ h1, h2, h3, p { margin: 0; }
 }
 @media (max-width: 760px) {
   .topbar-right .nav-link, .topbar-right .status-chip { display: none; }
+  .topbar-right .monitor-link { display: inline-flex; font-size: 10.5px; padding: 5px 0; }
   .topbar-inner { height: 60px; }
   .brand-sub { letter-spacing: 1px; }
   .stats-grid { grid-template-columns: 1fr 1fr; }

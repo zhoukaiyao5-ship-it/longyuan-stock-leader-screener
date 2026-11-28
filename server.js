@@ -10,6 +10,7 @@ const store = require('./lib/store');
 const build = require('./lib/build');
 const market = require('./lib/market');
 const screener = require('./lib/screener');
+const minuteMonitor = require('./lib/minute_monitor');
 
 const PORT = Number(process.env.PORT || config.port || 8787);
 const HOST = config.host || '127.0.0.1';
@@ -136,6 +137,21 @@ async function handleApi(req, res, url) {
     lastRefreshAt = Date.now();
     build.startBuild('manual');
     sendJson(res, 202, { ok: true, started: true, job: store.state.job });
+    return true;
+  }
+
+  if (pathname === '/api/monitor/minute' && method === 'GET') {
+    try {
+      const data = await minuteMonitor.getMonitor();
+      sendJson(res, 200, data);
+    } catch (err) {
+      console.error('[api] minute-monitor', err.message);
+      sendJson(res, 502, {
+        ok: false,
+        error: `实时行情获取失败：${err.message}`,
+        market: minuteMonitor.marketState(),
+      });
+    }
     return true;
   }
 
