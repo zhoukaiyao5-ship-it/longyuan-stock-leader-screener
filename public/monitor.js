@@ -43,8 +43,7 @@
     $('#refreshBtn').addEventListener('click', () => load(true));
     $('#autoToggle').addEventListener('change', (e) => {
       state.auto = e.target.checked;
-      if (state.auto) load(false);
-      else clearTimeout(state.timer);
+      schedule();
       updateUpdateText();
     });
     $('#filterRow').addEventListener('click', (e) => {
@@ -77,7 +76,7 @@
       selectCard(card);
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && state.auto) {
+      if (!document.hidden && state.auto && state.data?.market?.isOpen) {
         const interval = intervalMs();
         if (Date.now() - state.lastFetchAt >= interval) load(false);
       }
@@ -86,6 +85,16 @@
 
   function intervalMs() {
     return state.data?.market?.isOpen ? 8000 : 60000;
+  }
+
+  function scheduleLunchWake(market) {
+    const time = String(market.beijingTime || '').split(' ')[1] || '';
+    const m = /^(\d{1,2}):(\d{2}):(\d{2})$/.exec(time);
+    if (!m) return;
+    const now = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+    const target = 13 * 3600;
+    const delay = Math.max(2000, (target - now) * 1000 + 1500);
+    state.timer = setTimeout(() => load(false), Math.min(delay, 2 * 3600 * 1000));
   }
 
   async function load(manual) {
@@ -133,8 +142,14 @@
       updateUpdateText();
       return;
     }
-    const ms = intervalMs();
-    state.timer = setTimeout(() => load(false), ms);
+    const market = state.data?.market;
+    if (!market?.isOpen) {
+      // 午间休市只安排一次 13:00 的恢复；收盘后/周末不主动请求，保留回放。
+      if (market?.session === 'lunch') scheduleLunchWake(market);
+      updateUpdateText();
+      return;
+    }
+    state.timer = setTimeout(() => load(false), intervalMs());
     updateUpdateText();
   }
 
@@ -144,6 +159,10 @@
     const market = d.market || {};
     const live = d.mode === 'live';
     const delayed = d.mode === 'delayed';
+    const autoEl = $('#autoToggle');
+    autoEl.disabled = !market.isOpen;
+    autoEl.closest('.auto-toggle').classList.toggle('paused', !market.isOpen);
+    autoEl.closest('.auto-toggle').title = market.isOpen ? '交易时段自动刷新' : '休市期间已暂停自动刷新';
     $('#marketPill').textContent = live ? '交易中' : delayed ? '交易中 · 延迟' : market.session === 'preopen' ? '未开盘' : '休市回放';
     $('#marketPill').className = 'market-pill ' + (live ? 'open' : 'replay');
     $('#marketClock').textContent = (market.beijingTime || '').split(' ')[1] || '—';
@@ -464,7 +483,14 @@
       timeZone: 'Asia/Shanghai',
       hour12: false,
     });
-    const next = state.auto ? ` · 自动 ${intervalMs() / 1000}s` : ' · 已暂停';
+    const market = d.market || {};
+    let next;
+    if (!state.auto) next = ' · 自动刷新已关闭';
+    else if (!market.isOpen) {
+      next = market.session === 'lunch' ? ' · 13:00 自动恢复' : ' · 休市自动刷新已暂停';
+    } else {
+      next = ` · 自动 ${intervalMs() / 1000}s`;
+    }
     const label = d.mode === 'live' ? '实时' : d.mode === 'delayed' ? '延迟' : '回放';
     $('#lastUpdate').textContent = `${label} ${time}${next}`;
   }

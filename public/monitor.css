@@ -79,6 +79,7 @@
 .m-filter b { font-family: var(--num); font-weight: 500; margin-left: 4px; color: inherit; }
 .control-right { display: flex; align-items: center; gap: 14px; }
 .auto-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 10px; color: var(--muted); cursor: pointer; }
+.auto-toggle.paused { opacity: 0.5; cursor: default; }
 .auto-toggle input { display: none; }
 .auto-toggle .switch {
   width: 28px; height: 15px; border-radius: 99px; background: #1a2535; border: 1px solid var(--line-2);
