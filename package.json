@@ -1,0 +1,13 @@
+{
+  "name": "longyuan-stock-leader-screener",
+  "version": "1.0.0",
+  "private": true,
+  "description": "龙渊 · 龙头股智能筛选系统（Tushare Pro）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

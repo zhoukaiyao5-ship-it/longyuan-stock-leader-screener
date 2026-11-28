@@ -1,0 +1,13 @@
+config.json
+data/cache/*
+!data/cache/*.json.gz
+!data/cache/meta.json
+!data/cache/.gitkeep
+tools/node/
+tools/gh/
+tools/edge-*/
+node_modules/
+package-lock.json
+*.log
+.server.pid
+gh-login.log

@@ -1,0 +1,12 @@
+{
+  "token": "在此填入你的 Tushare Pro Token",
+  "host": "127.0.0.1",
+  "port": 8787,
+  "cacheDays": 60,
+  "fullDays": 30,
+  "topListDays": 10,
+  "requestIntervalMs": 330,
+  "autoRefresh": true,
+  "autoRefreshMaxAgeHours": 0,
+  "refreshCooldownMs": 300000
+}

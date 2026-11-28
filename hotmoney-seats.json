@@ -1,0 +1,143 @@
+{
+  "updated": "2026-11",
+  "disclaimer": "营业部—游资对应关系来自公开资料与市场惯称，非交易所官方认定。同一席位可能由多人共用、轮换或已被其他资金使用，识别结果仅供参考，请结合当日盘面与其他数据交叉验证。",
+  "sources": [
+    "https://zhuanlan.zhihu.com/p/1993109151782553224",
+    "https://finance.eastmoney.com/news/1354,202509123512059876.html",
+    "https://stock.hexun.com/2025-12-16/222805085.html",
+    "https://m.jrj.com.cn/madapter/stock/2025/12/03203054559662.shtml"
+  ],
+  "seats": [
+    {
+      "name": "章盟主",
+      "type": "顶级游资",
+      "confidence": "high",
+      "matches": ["长宁区江苏路", "上海江苏路", "海阳西路", "宁波广福街"],
+      "note": "国泰海通（原国泰君安）上海江苏路等席位，市场长期对应章盟主"
+    },
+    {
+      "name": "方新侠",
+      "type": "一线游资",
+      "confidence": "medium",
+      "matches": ["西安朱雀大街", "杭州五星路"]
+    },
+    {
+      "name": "小鳄鱼",
+      "type": "一线游资",
+      "confidence": "medium",
+      "matches": ["上海浦东新区源深路"]
+    },
+    {
+      "name": "陈小群",
+      "type": "顶级游资",
+      "confidence": "medium",
+      "matches": ["大连黄河路"]
+    },
+    {
+      "name": "作手新一",
+      "type": "顶级游资",
+      "confidence": "medium",
+      "matches": ["南京太平南路", "前滩大道"]
+    },
+    {
+      "name": "中山东路",
+      "type": "一线游资",
+      "confidence": "medium",
+      "matches": ["上海松江区中山东路"]
+    },
+    {
+      "name": "北京光华路",
+      "type": "一线游资",
+      "confidence": "medium",
+      "matches": ["北京国贸"]
+    },
+    {
+      "name": "量化打板",
+      "type": "量化游资",
+      "confidence": "medium",
+      "matches": ["开源证券西安西大街"],
+      "note": "程序化打板资金，非单一自然人"
+    },
+    {
+      "name": "宁波桑田路",
+      "type": "一线游资",
+      "confidence": "medium",
+      "matches": ["宁波桑田路", "宁波和源路"]
+    },
+    {
+      "name": "成都帮",
+      "type": "游资",
+      "confidence": "medium",
+      "matches": ["成都龙腾东路", "成都北一环路"]
+    },
+    {
+      "name": "成都帮（疑似）",
+      "type": "游资",
+      "confidence": "low",
+      "matches": ["成都天府大道"]
+    },
+    {
+      "name": "东大名路",
+      "type": "一线游资",
+      "confidence": "medium",
+      "matches": ["上海东大名路"],
+      "note": "媒体常称一线游资，具体自然人归属存在争议"
+    },
+    {
+      "name": "炒股养家",
+      "type": "顶级游资",
+      "confidence": "medium",
+      "matches": ["上海宛平南路", "上海红宝石路", "上海茅台路"]
+    },
+    {
+      "name": "深圳益田路",
+      "type": "游资",
+      "confidence": "medium",
+      "matches": ["深圳益田路"]
+    },
+    {
+      "name": "溧阳路",
+      "type": "游资",
+      "confidence": "medium",
+      "matches": ["上海溧阳路"]
+    },
+    {
+      "name": "上塘路",
+      "type": "游资",
+      "confidence": "medium",
+      "matches": ["杭州上塘路"]
+    },
+    {
+      "name": "佛山无影脚",
+      "type": "游资",
+      "confidence": "medium",
+      "matches": ["佛山绿景路"]
+    },
+    {
+      "name": "浙江互联网",
+      "type": "量化/游资",
+      "confidence": "medium",
+      "matches": ["浙江互联网分公司"]
+    },
+    {
+      "name": "拉萨天团",
+      "type": "散户/量化聚集",
+      "confidence": "high",
+      "matches": ["东方财富证券股份有限公司拉萨"]
+    },
+    {
+      "name": "赵老哥",
+      "type": "顶级游资",
+      "confidence": "low",
+      "matches": ["郑州农业路", "绍兴鲁迅中路", "浙商证券绍兴分公司"],
+      "note": "不同资料对赵老哥当前席位有差异，按待确认处理"
+    },
+    {
+      "name": "华鑫系（疑似）",
+      "type": "游资/量化",
+      "confidence": "low",
+      "matches": ["华鑫证券"],
+      "note": "华鑫系席位众多，可能为量化、排板资金或其他游资，不作确定归属"
+    }
+  ]
+}

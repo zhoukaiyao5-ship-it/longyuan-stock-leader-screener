@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: longyuan-stock-leader-screener
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/status
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: TUSHARE_TOKEN
+        sync: false
+      - key: AUTO_REFRESH
+        value: "1"
+      - key: AUTO_REFRESH_MAX_AGE_HOURS
+        value: "12"
+      - key: REFRESH_COOLDOWN_MS
+        value: "600000"
