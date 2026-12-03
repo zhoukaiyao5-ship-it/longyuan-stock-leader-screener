@@ -91,6 +91,7 @@
     minGain: 5,
     yinDays: 2,
     flowType: 'total',
+    hotTheme: true,
     minScore: 0,
     limit: 80,
   };
@@ -351,6 +352,7 @@
     f.minGain = Number($('#gainFilter').value || 5);
     f.yinDays = Number($('#yinDaysFilter').value || 2);
     f.flowType = $('#flowTypeFilter').value || 'total';
+    f.hotTheme = $('#hotThemeFilter').value !== '0';
     f.industry = $('#industryFilter').value || '';
     f.keyword = $('#keywordInput').value.trim();
     f.includeBroken = $('#toggleBroken').classList.contains('active');
@@ -637,7 +639,7 @@
     const isYin = state.mode === 'yin';
     const isW2S = state.mode === 'w2s';
     const cols = isW2S
-      ? ['排名', '股票', '转强评分', '分歧→转强', '现价 / 涨幅', '成交额 / 换手', '主力净额', '所属板块', '龙头信号']
+      ? ['排名', '股票', '转强评分', '分歧→转强', '现价 / 涨幅', '成交额 / 换手', '主力净额', '题材 / 板块', '龙头信号']
       : isYin
         ? ['排名', '股票', '吸筹评分', '连阴', '现价 / 涨幅', '成交额 / 换手', '区间净流入', '所属板块', '龙头信号']
         : isTrend
@@ -663,7 +665,10 @@
       listEl.innerHTML = '';
       const emptyText = $('#emptyState p');
       if (state.mode === 'w2s') {
-        emptyText.textContent = '当前没有满足“分歧后弱转强、且距转强 0–3 日”的股票，可换日期或放宽成交额/换手过滤。';
+        const hot = $('#hotThemeFilter').value !== '0';
+        emptyText.textContent = hot
+          ? '当前没有满足“分歧后弱转强、距转强 0–3 日、且属于热门题材”的股票；可切换「不限题材」或放宽成交额/换手过滤。'
+          : '当前没有满足“分歧后弱转强、且距转强 0–3 日”的股票，可换日期或放宽成交额/换手过滤。';
       } else if (state.mode === 'yin') {
         emptyText.textContent = '当前没有同时满足连续阴线与资金净流入的股票，可减少连阴天数或切换资金口径。';
       } else if (state.mode === 'emotion' && $('#listStageFilter')?.value === 'subnew') {
@@ -746,7 +751,11 @@
         <div class="c-name">${esc(s.name)}</div>
         <div class="c-code">${esc(s.code)}<span class="pill ${marketCls}">${esc(s.market)}</span><span>${esc(
       s.industry,
-    )}</span></div>
+    )}</span>${
+      isW2S && s.themeHot
+        ? `<span class="pill theme" title="板块涨停≥2家或板块热度≥70">热门题材</span>`
+        : ''
+    }</div>
       </div>
       <div class="c-score">
         <div class="score-line"><span class="score-num">${s.score.toFixed(1)}</span><span class="grade grade-${
@@ -770,10 +779,21 @@
         </div>
       </div>
       <div class="c-sector">
-        <div class="sector-name">${esc(s.industry)}</div>
-        <div class="sector-rank ${s.sectorRank ? '' : 'dim'}">${
-          s.sectorRank ? `板块 #${s.sectorRank} · ${s.sectorLimitUp || 0}家涨停` : `${s.sectorLimitUp || 0}家涨停`
-        }</div>
+        ${
+          isW2S
+            ? `<div class="sector-name ${s.themeHot ? 'theme-name' : ''}">${
+                s.themeHot ? '热门 · ' : ''
+              }${esc(s.industry)}</div>
+               <div class="sector-rank ${s.themeHot ? '' : 'dim'}">${
+                 s.themeHot
+                   ? `热度 ${s.themeHeat ?? '—'} · ${s.themeLimitUp || 0}家涨停`
+                   : `非热门 · 热度 ${s.themeHeat ?? '—'}`
+               }</div>`
+            : `<div class="sector-name">${esc(s.industry)}</div>
+               <div class="sector-rank ${s.sectorRank ? '' : 'dim'}">${
+                 s.sectorRank ? `板块 #${s.sectorRank} · ${s.sectorLimitUp || 0}家涨停` : `${s.sectorLimitUp || 0}家涨停`
+               }</div>`
+        }
       </div>
       <div class="c-flags">${flags}</div>
     </article>`;
@@ -804,11 +824,26 @@
       text += `<span class="filter-chip" data-clear="broken">含炸板 ×</span>`;
     }
     if ($('#toggleBJ').classList.contains('active')) text += `<span class="filter-chip" data-clear="bj">含北交所 ×</span>`;
+    const hotOn = state.mode === 'w2s' && $('#hotThemeFilter').value !== '0';
+    if (hotOn) {
+      if (c.themeApplied) {
+        const cut = Number(c.themeExcluded) > 0 ? ` 剔除${c.themeExcluded}` : '';
+        text += `<span class="filter-chip" data-clear="hotTheme" title="板块涨停≥2家，或板块热度≥70">热门题材${cut} ×</span>`;
+      } else {
+        text += `<span class="filter-chip" title="题材数据暂不可用，本次未按题材过滤">题材数据不可用</span>`;
+      }
+    }
     $('#resultMeta').innerHTML = text;
     const seatNote = data.seatsAvailable === false ? ' · 席位明细待发布' : '';
+    const tm = data.themeMeta;
+    let themeNote = '';
+    if (hotOn) {
+      if (tm?.available) themeNote = ' · 题材口径：行业热度（涨停≥2或热度≥70）';
+      else if (tm && !tm.available) themeNote = ' · 题材数据不可用，未过滤';
+    }
     $('#dataMeta').textContent = data.builtAt
-      ? `${fmtDate(data.date)} 收盘 · ${fmtDateTime(data.builtAt)} 更新 · 缓存 ${(data.availableDates || []).length} 个交易日${seatNote}`
-      : `${fmtDate(data.date)} 收盘${seatNote}`;
+      ? `${fmtDate(data.date)} 收盘 · ${fmtDateTime(data.builtAt)} 更新 · 缓存 ${(data.availableDates || []).length} 个交易日${seatNote}${themeNote}`
+      : `${fmtDate(data.date)} 收盘${seatNote}${themeNote}`;
   }
 
   /* ---------------- Weight panel ---------------- */
@@ -856,9 +891,12 @@
     $$('.yin-field').forEach((el) => {
       el.hidden = !isYin;
     });
+    $$('.hot-field').forEach((el) => {
+      el.hidden = !isW2S;
+    });
     $('#boardTitle').textContent = isW2S ? '弱转强榜' : isYin ? '阴线吸筹榜' : isTrend ? '趋势龙头榜' : '情绪龙头榜';
     $('#boardSub').textContent = isW2S
-      ? '分歧洗盘 → 弱转强确认 · 距转强 0–3 日 · 按转强评分排序'
+      ? '分歧洗盘 → 弱转强确认 · 热门题材（行业热度） · 按转强评分排序'
       : isYin
         ? '连续阴线 · 资金逆势净流入 · 按吸筹评分排序'
         : isTrend
@@ -982,6 +1020,11 @@
             }
             <span class="pill ${marketCls}">${esc(d.market)}</span>
             <span class="pill">${esc(d.industry)}</span>
+            ${
+              d.themeHot
+                ? `<span class="pill theme" title="板块涨停≥2家或板块热度≥70">热门题材 · 热度 ${d.themeHeat ?? '—'}</span>`
+                : ''
+            }
             ${flags}
           </div>
         </div>
@@ -1531,6 +1574,7 @@
       '#gainFilter',
       '#yinDaysFilter',
       '#flowTypeFilter',
+      '#hotThemeFilter',
     ].forEach((sel) => $(sel).addEventListener('change', () => applyScreen()));
     ['toggleST', 'toggleBroken', 'toggleBJ'].forEach((id) =>
       $(`#${id}`).addEventListener('click', () => {
@@ -1581,6 +1625,7 @@
       if (chip.dataset.clear === 'industry') $('#industryFilter').value = '';
       if (chip.dataset.clear === 'turnover') $('#turnoverFilter').value = '0';
       if (chip.dataset.clear === 'listStage') $('#listStageFilter').value = 'all';
+      if (chip.dataset.clear === 'hotTheme') $('#hotThemeFilter').value = '0';
       if (chip.dataset.clear === 'broken') $('#toggleBroken').classList.remove('active');
       if (chip.dataset.clear === 'bj') $('#toggleBJ').classList.remove('active');
       applyScreen();
@@ -1604,6 +1649,7 @@
     $('#gainFilter').value = '5';
     $('#yinDaysFilter').value = '2';
     $('#flowTypeFilter').value = 'total';
+    $('#hotThemeFilter').value = '1';
     $('#keywordInput').value = '';
     setToggle('toggleST', true);
     setToggle('toggleBroken', false);

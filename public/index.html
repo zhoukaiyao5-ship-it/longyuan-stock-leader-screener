@@ -6,7 +6,7 @@
   <title>龙渊 · 龙头股智能筛选系统</title>
   <meta name="description" content="基于 Tushare 全市场行情数据，以连板高度、板块共振、封板质量、资金合力与趋势强度多因子识别 A 股龙头股。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1019'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23f0c46a'%3E龙%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css?v=1.0.15" />
+  <link rel="stylesheet" href="styles.css?v=1.0.16" />
 </head>
 <body>
   <div class="bg-grid"></div>
@@ -190,6 +190,13 @@
               <option value="both">两者均流入</option>
             </select>
           </label>
+          <label class="field hot-field" hidden>
+            <span>热门题材</span>
+            <select id="hotThemeFilter">
+              <option value="1" selected>必须热门</option>
+              <option value="0">不限题材</option>
+            </select>
+          </label>
           <div class="toggle-group">
             <button class="toggle active" id="toggleST" data-key="excludeST">排除 ST</button>
             <button class="toggle" id="toggleBroken" data-key="includeBroken">含炸板</button>
@@ -319,6 +326,7 @@
         <div class="method-foot">
           <p><b>阴线吸筹口径：</b>从所选交易日向前连续统计「收盘价低于开盘价」的天数，默认 ≥2 天且区间总净流入为正；可切换主力净流入/两者均流入。若区间内资金流数据缺失，则该标的不会进入候选。</p>
           <p><b>弱转强口径：</b>先找近 3 日内的「转强日」（收阳、涨幅 ≥ 板幅一半、成交额 ≥1 亿、换手 ≥5%），再向前 1–3 日找「分歧日」（高换手或大振幅，且炸板/长上影/收阴之一；此前 5 日内有涨停或接近涨停的强势）。最新价不得跌破分歧日低点；按转强强度、分歧质量、资金、板块、趋势与时效评分。</p>
+          <p><b>热门题材口径：</b>默认要求个股所属行业板块当日为热门——板块涨停 ≥2 家，或板块热度 ≥70（综合涨停家数、上涨占比、平均涨幅与 5 日动量）。Tushare 当前权限不含概念成分，因此以行业板块热度近似题材；可切换「不限题材」。</p>
           <p><b>数据与口径：</b>行情、每日指标、资金流向、龙虎榜及买方席位来自 Tushare Pro；近 30 个交易日使用交易所涨跌停价精确判定涨停/炸板，更早数据以价格规则推算。板块采用 Tushare 行业分类；当前接口权限不含概念成分、封单金额与首次封板时间。游资席位对应关系来自公开资料整理，非官方身份认定，可在 hotmoney-seats.json 中维护。</p>
           <p><b>风险提示：</b>本系统仅用于量化研究与复盘，评分不构成任何投资建议。短线交易波动极大，请独立判断并严格控制风险。</p>
         </div>
@@ -343,6 +351,6 @@
   </aside>
 
   <div id="toast" class="toast"></div>
-  <script src="app.js?v=1.0.14"></script>
+  <script src="app.js?v=1.0.15"></script>
 </body>
 </html>
