@@ -10,7 +10,7 @@
     date: null,
     mode: 'emotion',
     defaults: null,
-    weights: { emotion: null, trend: null, yin: null },
+    weights: { emotion: null, trend: null, yin: null, w2s: null },
     detailCache: new Map(),
     reqId: 0,
     pollTimer: null,
@@ -47,6 +47,14 @@
       ['liq', '流动·换手'],
       ['pullback', '回撤位置'],
       ['cap', '市值弹性'],
+    ],
+    w2s: [
+      ['reversal', '弱转强强度'],
+      ['divergence', '分歧质量'],
+      ['fund', '资金动能'],
+      ['sector', '板块强度'],
+      ['trend', '趋势形态'],
+      ['recency', '时效'],
     ],
   };
 
@@ -149,6 +157,7 @@
     state.weights.emotion = { ...data.defaults.weights.emotion };
     state.weights.trend = { ...data.defaults.weights.trend };
     state.weights.yin = { ...data.defaults.weights.yin };
+    state.weights.w2s = { ...data.defaults.weights.w2s };
     state.date = data.date;
     populateDates(data.availableDates || []);
     populateIndustries(data.allSectors || []);
@@ -626,11 +635,14 @@
   function renderTableHead() {
     const isTrend = state.mode === 'trend';
     const isYin = state.mode === 'yin';
-    const cols = isYin
-      ? ['排名', '股票', '吸筹评分', '连阴', '现价 / 涨幅', '成交额 / 换手', '区间净流入', '所属板块', '龙头信号']
-      : isTrend
-        ? ['排名', '股票', '龙头评分', '20日涨幅', '现价 / 涨幅', '成交额 / 换手', '5日主力', '所属板块', '龙头信号']
-        : ['排名', '股票', '龙头评分', '连板', '现价 / 涨幅', '成交额 / 换手', '主力净额', '所属板块', '龙头信号'];
+    const isW2S = state.mode === 'w2s';
+    const cols = isW2S
+      ? ['排名', '股票', '转强评分', '分歧→转强', '现价 / 涨幅', '成交额 / 换手', '主力净额', '所属板块', '龙头信号']
+      : isYin
+        ? ['排名', '股票', '吸筹评分', '连阴', '现价 / 涨幅', '成交额 / 换手', '区间净流入', '所属板块', '龙头信号']
+        : isTrend
+          ? ['排名', '股票', '龙头评分', '20日涨幅', '现价 / 涨幅', '成交额 / 换手', '5日主力', '所属板块', '龙头信号']
+          : ['排名', '股票', '龙头评分', '连板', '现价 / 涨幅', '成交额 / 换手', '主力净额', '所属板块', '龙头信号'];
     $('#tableHead').innerHTML = cols
       .map((c, i) => {
         const cls = [
@@ -650,7 +662,9 @@
     if (!stocks.length) {
       listEl.innerHTML = '';
       const emptyText = $('#emptyState p');
-      if (state.mode === 'yin') {
+      if (state.mode === 'w2s') {
+        emptyText.textContent = '当前没有满足“分歧后弱转强、且距转强 0–3 日”的股票，可换日期或放宽成交额/换手过滤。';
+      } else if (state.mode === 'yin') {
         emptyText.textContent = '当前没有同时满足连续阴线与资金净流入的股票，可减少连阴天数或切换资金口径。';
       } else if (state.mode === 'emotion' && $('#listStageFilter')?.value === 'subnew') {
         emptyText.textContent = '今日涨停股中没有符合条件次新股；可切换到「趋势龙头」查看次新强势股，或放宽筛选条件。';
@@ -671,6 +685,7 @@
     const marketCls = marketPillClass(s.market);
     const isTrend = state.mode === 'trend';
     const isYin = state.mode === 'yin';
+    const isW2S = state.mode === 'w2s';
     const yinFlow = isYin ? $('#flowTypeFilter')?.value || 'total' : 'total';
     const flags = (s.flags || []).length
       ? s.flags
@@ -710,16 +725,19 @@
     const amountSub = `换手 <span class="${s.turnover != null && s.turnover >= 15 ? 'accent' : ''}">${
       s.turnover != null ? s.turnover.toFixed(1) : '—'
     }</span>%`;
-    const col4 = isYin
-      ? `<span class="board-badge yin">${s.yin?.days ?? 0}连阴</span>
-         <div class="sub-num ${pctClass(s.yin?.cumPct)}">${fmtPct(s.yin?.cumPct)}</div>`
-      : isTrend
-        ? `<div class="big-num ${pctClass(s.gain20)}">${fmtPct(s.gain20)}</div>
-           <div class="sub-num">20日涨幅</div>`
-        : `<span class="board-badge ${boardCls}">${esc(s.boardLabel)}</span>`;
+    const col4 = isW2S
+      ? `<span class="board-badge w2s">弱转强</span>
+         <div class="sub-num">${s.w2s?.daysSince === 0 ? '今日转强' : `D-${s.w2s?.daysSince ?? '—'} · +${s.w2s?.reversalPct ?? '—'}%`}</div>`
+      : isYin
+        ? `<span class="board-badge yin">${s.yin?.days ?? 0}连阴</span>
+           <div class="sub-num ${pctClass(s.yin?.cumPct)}">${fmtPct(s.yin?.cumPct)}</div>`
+        : isTrend
+          ? `<div class="big-num ${pctClass(s.gain20)}">${fmtPct(s.gain20)}</div>
+             <div class="sub-num">20日涨幅</div>`
+          : `<span class="board-badge ${boardCls}">${esc(s.boardLabel)}</span>`;
 
     return `<article class="stock-row" data-code="${escAttr(s.code)}" tabindex="0" role="button"
-      aria-label="${escAttr(`${s.name}，${isYin ? '吸筹评分' : '龙头评分'} ${s.score}`)}" style="animation-delay:${Math.min(
+      aria-label="${escAttr(`${s.name}，${isW2S ? '转强评分' : isYin ? '吸筹评分' : '龙头评分'} ${s.score}`)}" style="animation-delay:${Math.min(
       index * 18,
       260,
     )}ms" title="${escAttr((s.reasons || []).join('；'))}">
@@ -763,7 +781,14 @@
 
   function renderResultMeta(data) {
     const c = data.counts || {};
-    const modeName = state.mode === 'trend' ? '趋势候选' : state.mode === 'yin' ? '阴线吸筹候选' : '情绪候选';
+    const modeName =
+      state.mode === 'trend'
+        ? '趋势候选'
+        : state.mode === 'yin'
+          ? '阴线吸筹候选'
+          : state.mode === 'w2s'
+            ? '弱转强候选'
+            : '情绪候选';
     let text = `${modeName} <b class="accent">${c.candidates || 0}</b> 只 · 命中 <b class="accent">${c.matched || 0}</b> 只`;
     if (c.matched > (c.returned || 0)) text += ` · 展示前 ${c.returned}`;
     const industry = $('#industryFilter').value;
@@ -823,6 +848,7 @@
     });
     const isTrend = state.mode === 'trend';
     const isYin = state.mode === 'yin';
+    const isW2S = state.mode === 'w2s';
     const isEmotion = state.mode === 'emotion';
     $('#boardFilterLabel').parentElement.hidden = !isEmotion;
     $('#toggleBroken').hidden = !isEmotion;
@@ -830,12 +856,14 @@
     $$('.yin-field').forEach((el) => {
       el.hidden = !isYin;
     });
-    $('#boardTitle').textContent = isYin ? '阴线吸筹榜' : isTrend ? '趋势龙头榜' : '情绪龙头榜';
-    $('#boardSub').textContent = isYin
-      ? '连续阴线 · 资金逆势净流入 · 按吸筹评分排序'
-      : isTrend
-        ? '强势新高 · 资金抱团 · 按龙头评分排序'
-        : '涨停 · 连板 · 板块共振 · 按龙头评分排序';
+    $('#boardTitle').textContent = isW2S ? '弱转强榜' : isYin ? '阴线吸筹榜' : isTrend ? '趋势龙头榜' : '情绪龙头榜';
+    $('#boardSub').textContent = isW2S
+      ? '分歧洗盘 → 弱转强确认 · 距转强 0–3 日 · 按转强评分排序'
+      : isYin
+        ? '连续阴线 · 资金逆势净流入 · 按吸筹评分排序'
+        : isTrend
+          ? '强势新高 · 资金抱团 · 按龙头评分排序'
+          : '涨停 · 连板 · 板块共振 · 按龙头评分排序';
     renderTableHead();
     if (!$('#weightPanel').hidden) renderWeightPanel();
     if (apply) applyScreen();
@@ -854,7 +882,12 @@
       let d = state.detailCache.get(key);
       if (!d) {
         const w = encodeURIComponent(
-          JSON.stringify({ emotion: state.weights.emotion, trend: state.weights.trend, yin: state.weights.yin }),
+          JSON.stringify({
+            emotion: state.weights.emotion,
+            trend: state.weights.trend,
+            yin: state.weights.yin,
+            w2s: state.weights.w2s,
+          }),
         );
         d = await api(
           `/api/stock/${encodeURIComponent(code)}?date=${state.date}&mode=${state.mode}&flowType=${flowType}&weights=${w}`,
@@ -893,7 +926,9 @@
     const emoActive = d.mode === 'emotion' ? 'active' : '';
     const trendActive = d.mode === 'trend' ? 'active' : '';
     const yinActive = d.mode === 'yin' ? 'active' : '';
+    const w2sActive = d.mode === 'w2s' ? 'active' : '';
     const yinData = d.yin || null;
+    const w2sData = d.w2s || null;
 
     const metrics = [
       ['流通市值', d.stats?.circMvYi != null ? `${d.stats.circMvYi}亿` : '—', ''],
@@ -961,9 +996,20 @@
           <div class="d-score ${trendActive}"><span>趋势龙头</span><b>${d.trendScore.toFixed(1)}</b><i class="grade grade-${
       d.trendGrade
     }">${d.trendGrade}</i></div>
-          <div class="d-score ${yinActive}"><span>阴线吸筹</span><b>${(d.yinScore ?? 0).toFixed(1)}</b><i class="grade grade-${
-      d.yinGrade || 'D'
-    }">${d.yinGrade || 'D'}</i></div>
+          ${
+            yinData && yinData.days > 0
+              ? `<div class="d-score ${yinActive}"><span>阴线吸筹</span><b>${(d.yinScore ?? 0).toFixed(1)}</b><i class="grade grade-${
+                  d.yinGrade || 'D'
+                }">${d.yinGrade || 'D'}</i></div>`
+              : ''
+          }
+          ${
+            w2sData
+              ? `<div class="d-score ${w2sActive}"><span>弱转强</span><b>${(d.w2sScore ?? 0).toFixed(1)}</b><i class="grade grade-${
+                  d.w2sGrade || 'D'
+                }">${d.w2sGrade || 'D'}</i></div>`
+              : ''
+          }
         </div>
       </div>
 
@@ -976,7 +1022,34 @@
       </div>
 
       ${
-        yinData
+        w2sData
+          ? `<div class="w2s-strip">
+              <div class="w2s-node">
+                <span>分歧日</span>
+                <b>${fmtDateShort(w2sData.divergenceDate)}</b>
+                <small>换手 ${w2sData.divergenceTurnover != null ? w2sData.divergenceTurnover.toFixed(1) : '—'}% · 振幅 ${w2sData.divergenceAmplitude}%${
+                  w2sData.failedLimit ? ' · 炸板' : w2sData.longUpper ? ' · 长上影' : ' · 阴线'
+                }</small>
+              </div>
+              <div class="w2s-arrow">→</div>
+              <div class="w2s-node">
+                <span>弱转强日</span>
+                <b>${fmtDateShort(w2sData.reversalDate)}</b>
+                <small>${fmtPct(w2sData.reversalPct)} · ${w2sData.reversalLimitUp ? '涨停' : '收阳'}${
+                  w2sData.weakOpen ? ' · 低开转强' : ''
+                }</small>
+              </div>
+              <div class="w2s-ago">
+                <span>距今</span>
+                <b>${w2sData.daysSince}</b>
+                <small>个交易日</small>
+              </div>
+            </div>`
+          : ''
+      }
+
+      ${
+        yinData && yinData.days > 0
           ? `<div class="yin-strip">
               ${
                 yinData.days > 0
@@ -1014,10 +1087,14 @@
         </div>
       </section>
 
-      <div class="d-factors">
-        ${(d.mode === 'yin' ? ['yin', 'emotion', 'trend'] : d.mode === 'trend' ? ['trend', 'emotion', 'yin'] : ['emotion', 'trend', 'yin'])
-          .map((m) => factorColumn(m, d))
-          .join('')}
+      <div class="d-factors ${w2sData && yinData?.days > 0 ? 'four' : (yinData?.days > 0 || w2sData) ? '' : 'two'}">
+        ${(() => {
+          const all = ['emotion', 'trend'];
+          if (yinData?.days > 0) all.push('yin');
+          if (w2sData) all.push('w2s');
+          const order = [d.mode, ...all.filter((m) => m !== d.mode)];
+          return [...new Set(order)].map((m) => factorColumn(m, d)).join('');
+        })()}
       </div>
 
       <div class="d-grid2">
@@ -1157,12 +1234,47 @@
   }
 
   function factorColumn(mode, d) {
-    const scores = mode === 'emotion' ? d.emotionFactors : mode === 'trend' ? d.trendFactors : d.yinFactors;
-    const weights = mode === 'emotion' ? d.emotionWeights : mode === 'trend' ? d.trendWeights : d.yinWeights;
-    const total = (mode === 'emotion' ? d.emotionScore : mode === 'trend' ? d.trendScore : d.yinScore) ?? 0;
-    const grade = (mode === 'emotion' ? d.emotionGrade : mode === 'trend' ? d.trendGrade : d.yinGrade) || 'D';
+    const scores =
+      mode === 'emotion'
+        ? d.emotionFactors
+        : mode === 'trend'
+          ? d.trendFactors
+          : mode === 'yin'
+            ? d.yinFactors
+            : d.w2sFactors;
+    const weights =
+      mode === 'emotion'
+        ? d.emotionWeights
+        : mode === 'trend'
+          ? d.trendWeights
+          : mode === 'yin'
+            ? d.yinWeights
+            : d.w2sWeights;
+    const total =
+      (mode === 'emotion'
+        ? d.emotionScore
+        : mode === 'trend'
+          ? d.trendScore
+          : mode === 'yin'
+            ? d.yinScore
+            : d.w2sScore) ?? 0;
+    const grade =
+      (mode === 'emotion'
+        ? d.emotionGrade
+        : mode === 'trend'
+          ? d.trendGrade
+          : mode === 'yin'
+            ? d.yinGrade
+            : d.w2sGrade) || 'D';
     const active = d.mode === mode ? 'active' : '';
-    const label = mode === 'emotion' ? '情绪龙头模型' : mode === 'trend' ? '趋势龙头模型' : '阴线吸筹模型';
+    const label =
+      mode === 'emotion'
+        ? '情绪龙头模型'
+        : mode === 'trend'
+          ? '趋势龙头模型'
+          : mode === 'yin'
+            ? '阴线吸筹模型'
+            : '弱转强模型';
     const rows = WEIGHT_META[mode]
       .map(([key, name]) => {
         const val = Number(scores?.[key] ?? 0);
