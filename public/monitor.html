@@ -7,7 +7,7 @@
   <meta name="description" content="盘中追踪强势龙头的大额抛压与承接，东方财富 3 秒逐笔聚合，识别强承接、承接中与抛压失控。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1019'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23f0c46a'%3E龙%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css?v=1.0.16" />
-  <link rel="stylesheet" href="monitor.css?v=1.0.4" />
+  <link rel="stylesheet" href="monitor.css?v=1.0.6" />
 </head>
 <body class="monitor-page">
   <div class="bg-grid"></div>
@@ -26,6 +26,7 @@
         </a>
         <div class="topbar-right">
           <a href="./" class="nav-link">龙头筛选</a>
+          <a href="#hot-radar" class="nav-link">热点雷达</a>
           <a href="#monitor-method" class="nav-link">口径说明</a>
           <div class="status-chip" id="topStatus">
             <span class="pulse-dot"></span>
@@ -49,6 +50,7 @@
             <span><i></i>情绪龙头前 12 + 趋势龙头前 12</span>
             <span><i></i>Tushare 选股</span>
             <span><i></i>东方财富 3 秒逐笔</span>
+            <span><i></i>7×24 快讯 + 题材热股</span>
           </div>
           <div class="watchlist-meta" id="watchlistMeta">监控池加载中…</div>
         </div>
@@ -109,6 +111,56 @@
         </aside>
       </div>
 
+      <section id="hot-radar" class="hot-radar">
+        <div class="section-head hot-head">
+          <div>
+            <h2>盘中热点雷达</h2>
+            <p>7×24 一手快讯 · 涨停/强势/炸板池 · 快讯与题材热股对应</p>
+          </div>
+          <div class="hot-head-right">
+            <span id="hotStatus" class="hot-status">加载中…</span>
+            <button id="hotRefreshBtn" class="btn-ghost" title="立即刷新热点">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 1 0-2.34 5.66"/><path d="M20 5v6h-6"/></svg>
+              刷新热点
+            </button>
+          </div>
+        </div>
+        <div id="hotStats" class="hot-stats">
+          <div class="hot-stat"><span>涨停</span><b>—</b></div>
+          <div class="hot-stat"><span>炸板</span><b>—</b></div>
+          <div class="hot-stat"><span>强势股</span><b>—</b></div>
+          <div class="hot-stat"><span>热门题材</span><b>—</b></div>
+          <div class="hot-stat"><span>A股快讯</span><b>—</b></div>
+        </div>
+        <div class="hot-layout">
+          <section class="hot-panel news-panel">
+            <div class="hot-panel-head">
+              <div>
+                <h3>7×24 一手快讯</h3>
+                <p id="newsMeta" class="card-sub">正在获取最新快讯…</p>
+              </div>
+              <div id="newsFilters" class="hot-tabs"></div>
+            </div>
+            <div id="newsFeed" class="news-feed">
+              <div class="monitor-loading"><span></span><p>正在拉取 7×24 快讯…</p></div>
+            </div>
+          </section>
+          <section class="hot-panel themes-panel">
+            <div class="hot-panel-head">
+              <div>
+                <h3>热门题材 · 题材热股</h3>
+                <p class="card-sub">涨停池 + 强势股 + 快讯关联 · 按热度排序</p>
+              </div>
+              <span id="themeCount" class="head-tag">—</span>
+            </div>
+            <div id="themeGrid" class="theme-grid">
+              <div class="monitor-loading"><span></span><p>正在聚合题材与热股…</p></div>
+            </div>
+          </section>
+        </div>
+        <div id="hotFoot" class="hot-foot"></div>
+      </section>
+
       <section id="monitor-method" class="monitor-method">
         <div class="section-head">
           <div>
@@ -136,6 +188,7 @@
           </article>
         </div>
         <div class="monitor-disclaimer">
+          <p><b>热点雷达：</b>7×24 快讯来自东方财富 np-listapi；涨停池/强势股池/炸板池来自 push2ex；板块涨幅与领涨股来自 push2。快讯中的关联个股/板块代码用于把热点信息对应到题材与热股；题材由「快讯关联板块 + 涨停池行业 + 板块涨幅榜」合并，热股包含涨停、炸板、强势、板块领涨与快讯关联个股。公开接口可能延迟、限流或变更，仅供研究复盘。</p>
           <p><b>数据源：</b>东方财富 push2 实时快照与成交明细（约 3 秒聚合）。本功能不依赖 Tushare 实时权限；Tushare 仍用于日线榜单与龙虎榜。公开接口可能变更或限制访问。</p>
           <p><b>合规提示：</b>请确认数据源使用条款；本页仅用于研究和复盘，不构成投资建议。休市时展示最近可得交易时段的逐笔回放，不是实时行情。</p>
         </div>
@@ -148,7 +201,14 @@
     </main>
   </div>
 
+  <div id="stockModal" class="stock-modal" hidden>
+    <div class="stock-modal-card" role="dialog" aria-modal="true" aria-label="热点个股详情">
+      <button id="stockModalClose" class="stock-modal-close" aria-label="关闭">×</button>
+      <div id="stockModalBody"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
-  <script src="monitor.js?v=1.0.5"></script>
+  <script src="monitor.js?v=1.0.7"></script>
 </body>
 </html>

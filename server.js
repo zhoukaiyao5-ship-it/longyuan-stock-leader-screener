@@ -11,6 +11,7 @@ const build = require('./lib/build');
 const market = require('./lib/market');
 const screener = require('./lib/screener');
 const minuteMonitor = require('./lib/minute_monitor');
+const hotRadar = require('./lib/hot_radar');
 
 const PORT = Number(process.env.PORT || config.port || 8787);
 const HOST = config.host || '127.0.0.1';
@@ -149,6 +150,21 @@ async function handleApi(req, res, url) {
       sendJson(res, 502, {
         ok: false,
         error: `实时行情获取失败：${err.message}`,
+        market: minuteMonitor.marketState(),
+      });
+    }
+    return true;
+  }
+
+  if (pathname === '/api/monitor/hot' && method === 'GET') {
+    try {
+      const data = await hotRadar.getHotRadar(url.searchParams.get('force') === '1');
+      sendJson(res, 200, data);
+    } catch (err) {
+      console.error('[api] hot-radar', err.message);
+      sendJson(res, 502, {
+        ok: false,
+        error: `热点数据获取失败：${err.message}`,
         market: minuteMonitor.marketState(),
       });
     }

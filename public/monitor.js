@@ -12,6 +12,13 @@
     timer: null,
     lastFetchAt: 0,
     error: null,
+    hot: null,
+    hotError: null,
+    hotLoading: false,
+    hotStockIndex: new Map(),
+    newsFilter: 'all',
+    newsTheme: null,
+    flashTheme: null,
   };
 
   const STATUS_META = {
@@ -81,6 +88,110 @@
         if (Date.now() - state.lastFetchAt >= interval) load(false);
       }
     });
+    bindHotEvents();
+  }
+
+  function bindHotEvents() {
+    $('#hotRefreshBtn').addEventListener('click', () => loadHot(true));
+    $('#newsFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-news-filter]');
+      if (!btn) return;
+      state.newsFilter = btn.dataset.newsFilter;
+      renderNewsFilters();
+      renderNews();
+    });
+    $('#newsFeed').addEventListener('click', (e) => {
+      const stock = e.target.closest('[data-stock-code]');
+      if (stock) {
+        openStockModal(stock.dataset.stockCode);
+        return;
+      }
+      const theme = e.target.closest('[data-theme]');
+      if (theme) {
+        toggleNewsTheme(theme.dataset.theme, false);
+        return;
+      }
+      const item = e.target.closest('.news-item');
+      if (item) item.classList.toggle('expanded');
+    });
+    $('#themeGrid').addEventListener('click', (e) => {
+      const stock = e.target.closest('[data-stock-code]');
+      if (stock) {
+        openStockModal(stock.dataset.stockCode);
+        return;
+      }
+      const theme = e.target.closest('[data-theme]');
+      if (theme) toggleNewsTheme(theme.dataset.theme, true);
+    });
+    $('#newsMeta').addEventListener('click', (e) => {
+      if (e.target.closest('[data-clear-theme]')) {
+        state.newsTheme = null;
+        renderNewsFilters();
+        renderNews();
+      }
+    });
+    const modal = $('#stockModal');
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('#stockModalClose')) {
+        closeStockModal();
+        return;
+      }
+      const th = e.target.closest('[data-stock-theme]');
+      if (th) {
+        closeStockModal();
+        toggleNewsTheme(th.dataset.stockTheme, true);
+        return;
+      }
+      const nj = e.target.closest('[data-news-jump]');
+      if (nj) {
+        const id = nj.dataset.newsJump;
+        closeStockModal();
+        state.newsFilter = 'all';
+        state.newsTheme = null;
+        renderNewsFilters();
+        renderNews();
+        renderThemes();
+        const target = [...document.querySelectorAll('.news-item')].find((el) => el.dataset.newsId === id);
+        if (target) {
+          target.classList.add('expanded');
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.hidden) closeStockModal();
+    });
+  }
+
+  function loadHot(force = false) {
+    if (state.hotLoading) return Promise.resolve();
+    state.hotLoading = true;
+    const btn = $('#hotRefreshBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('loading');
+    }
+    const p = fetch(`/api/monitor/hot${force ? '?force=1' : ''}`, { cache: 'no-store' })
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json || json.ok === false) throw new Error(json?.error || `热点接口异常 (${res.status})`);
+        state.hot = json;
+        state.hotError = null;
+        buildHotStockIndex(json);
+        renderHot();
+      })
+      .catch((err) => {
+        state.hotError = err.message;
+        renderHotError();
+      })
+      .finally(() => {
+        state.hotLoading = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('loading');
+        }
+      });
+    return p;
   }
 
   function intervalMs() {
@@ -100,6 +211,7 @@
   async function load(manual) {
     if (state.loading) return;
     state.loading = true;
+    loadHot(Boolean(manual));
     const btn = $('#refreshBtn');
     btn.disabled = true;
     btn.classList.add('loading');
@@ -493,6 +605,338 @@
     }
     const label = d.mode === 'live' ? '实时' : d.mode === 'delayed' ? '延迟' : '回放';
     $('#lastUpdate').textContent = `${label} ${time}${next}`;
+  }
+
+  /* ---------------- 热点雷达 ---------------- */
+
+  const HOT_STATUS_CLS = { 涨停: 'zt', 炸板: 'zb', 龙头: 'lead', 强势: 'qs', 新闻: 'news' };
+  const HOT_STATUS_PRI = { 涨停: 6, 炸板: 5, 龙头: 4, 强势: 3, 新闻: 2 };
+
+  function buildHotStockIndex(d) {
+    const map = new Map();
+    const add = (s, themeName) => {
+      if (!s?.code6) return;
+      const prev = map.get(s.code6) || {};
+      const prevPri = HOT_STATUS_PRI[prev.status] || 0;
+      const newPri = HOT_STATUS_PRI[s.status] || 0;
+      const themes = new Set([...(prev.themes || []), ...(themeName ? [themeName] : []), ...(s.themeName ? [s.themeName] : [])]);
+      map.set(s.code6, {
+        ...prev,
+        ...s,
+        status: newPri >= prevPri ? s.status || prev.status : prev.status,
+        themes: [...themes].filter(Boolean),
+      });
+    };
+    for (const t of d.themes || []) {
+      for (const s of t.stocks || []) add(s, t.name);
+    }
+    for (const n of d.news || []) {
+      for (const s of n.stocks || []) add(s, s.themeName);
+    }
+    state.hotStockIndex = map;
+  }
+
+  function renderHot() {
+    const d = state.hot;
+    if (!d) return;
+    const s = d.stats || {};
+    const cards = [
+      { label: '涨停', value: s.limitUp || 0, sub: '封板家数', cls: 'zt' },
+      { label: '炸板', value: s.broken || 0, sub: '炸板家数', cls: 'zb' },
+      { label: '强势股', value: s.strong || 0, sub: '强势股池', cls: 'qs' },
+      { label: '热门题材', value: s.themes || 0, sub: '聚合题材', cls: 'theme' },
+      { label: 'A股快讯', value: s.aShareNews || 0, sub: `重要 ${s.importantNews || 0} 条`, cls: 'news' },
+    ];
+    $('#hotStats').innerHTML = cards
+      .map(
+        (c) => `<div class="hot-stat ${c.cls}"><span>${c.label}</span><b>${c.value}</b><em>${c.sub}</em></div>`,
+      )
+      .join('');
+    const market = d.market || {};
+    const pill = market.isOpen ? (market.session === 'lunch' ? '午间休市' : '交易中') : market.label || '休市';
+    const status = $('#hotStatus');
+    status.classList.remove('warn', 'error');
+    if (!market.isOpen) status.classList.add('warn');
+    status.textContent = `${d.dateLabel} ${pill} · ${fmtClock(d.generatedAt)} 更新`;
+    $('#themeCount').textContent = `${(d.themes || []).length} 个题材`;
+    renderNewsFilters();
+    renderNews();
+    renderThemes();
+    $('#hotFoot').innerHTML = `
+      <div class="hot-sources">${(d.sources || []).map((x) => `<span>${esc(x)}</span>`).join('')}</div>
+      <p>${(d.notes || []).map(esc).join(' ')}</p>`;
+  }
+
+  function renderHotError() {
+    const status = $('#hotStatus');
+    status.classList.remove('warn');
+    status.classList.add('error');
+    status.textContent = `热点获取失败：${state.hotError || '未知错误'}`;
+    if (!state.hot) {
+      $('#newsFeed').innerHTML = `<div class="monitor-empty">热点信息暂时无法获取。<br/>${esc(state.hotError || '')}<br/>点击右上角「刷新热点」重试。</div>`;
+      $('#themeGrid').innerHTML = `<div class="monitor-empty">题材热股暂时无法获取。</div>`;
+    }
+  }
+
+  function renderNewsFilters() {
+    const d = state.hot;
+    if (!d) return;
+    const news = d.news || [];
+    const filters = [
+      { key: 'all', label: '全部', count: news.length },
+      { key: 'ashare', label: 'A股相关', count: news.filter((n) => n.aShare).length },
+      { key: 'important', label: '重要', count: news.filter((n) => n.important).length },
+      { key: 'hot', label: '题材热股', count: news.filter((n) => (n.themeNames || []).length).length },
+    ];
+    $('#newsFilters').innerHTML = filters
+      .map(
+        (f) => `<button class="hot-tab ${state.newsFilter === f.key ? 'active' : ''}" data-news-filter="${f.key}">${f.label}<b>${f.count}</b></button>`,
+      )
+      .join('');
+    const s = d.stats || {};
+    const shown = visibleNews().length;
+    let meta = `${d.dateLabel} · ${shown}${shown !== news.length ? ` / ${news.length}` : ''} 条 · A股相关 ${s.aShareNews || 0} · 重要 ${s.importantNews || 0}`;
+    if (state.newsTheme) {
+      meta += ` <button class="filter-chip" data-clear-theme title="清除题材筛选">仅看：${esc(state.newsTheme)} ×</button>`;
+    }
+    $('#newsMeta').innerHTML = meta;
+  }
+
+  function newsMatchingTheme(name) {
+    const d = state.hot;
+    if (!d || !name) return [];
+    const theme = (d.themes || []).find((t) => normTheme(t.name) === normTheme(name));
+    const codes = new Set((theme?.stocks || []).map((s) => s.code6));
+    return (d.news || []).filter(
+      (n) =>
+        (n.themeNames || []).some((x) => normTheme(x) === normTheme(name)) ||
+        (n.stocks || []).some((s) => codes.has(s.code6)),
+    );
+  }
+
+  function cleanSummary(item) {
+    let text = String(item.summary || '').trim();
+    if (!text) return '';
+    const t = String(item.title || '').trim();
+    if (t && text.startsWith(`【${t}】`)) text = text.slice(t.length + 2).trim();
+    if (text === t) return '';
+    return text;
+  }
+
+  function visibleNews() {
+    const d = state.hot;
+    if (!d) return [];
+    let list = d.news || [];
+    if (state.newsFilter === 'ashare') list = list.filter((n) => n.aShare);
+    else if (state.newsFilter === 'important') list = list.filter((n) => n.important);
+    else if (state.newsFilter === 'hot') list = list.filter((n) => (n.themeNames || []).length);
+    if (state.newsTheme) {
+      const allowed = new Set(newsMatchingTheme(state.newsTheme).map((n) => n.id));
+      list = list.filter((n) => allowed.has(n.id));
+    }
+    return list;
+  }
+
+  function renderNews() {
+    const d = state.hot;
+    if (!d) return;
+    const list = visibleNews();
+    const feed = $('#newsFeed');
+    if (!list.length) {
+      feed.innerHTML = `<div class="monitor-empty">当前筛选条件下没有快讯。${
+        state.newsTheme ? `<br/>已筛选题材：${esc(state.newsTheme)}，点击上方 × 可清除。` : ''
+      }</div>`;
+      return;
+    }
+    const sessionDate = d.dateLabel || '';
+    feed.innerHTML = list
+      .slice(0, 80)
+      .map((n) => {
+        const [day, clock] = String(n.time || '').split(' ');
+        const showDay = day && sessionDate && day !== sessionDate;
+        const summary = cleanSummary(n);
+        const chips = [
+          ...(n.boards || []).map(
+            (b) =>
+              `<button class="theme-chip" data-theme="${escAttr(b.name)}" title="查看该题材快讯">${esc(b.name)}${
+                b.pct != null ? ` <em class="${pctClass(b.pct)}">${fmtPct(b.pct)}</em>` : ''
+              }</button>`,
+          ),
+          ...(n.stocks || []).map(
+            (st) =>
+              `<button class="stock-chip" data-stock-code="${escAttr(st.code6)}" title="查看个股">
+                ${esc(st.name)}
+                ${st.pct != null ? `<em class="${pctClass(st.pct)}">${fmtPct(st.pct)}</em>` : ''}
+                ${st.boardLabel ? `<i>${esc(st.boardLabel)}</i>` : ''}
+              </button>`,
+          ),
+        ].join('');
+        return `<article class="news-item ${n.important ? 'important' : ''}" data-news-id="${escAttr(n.id)}">
+          <div class="news-time"><b>${esc((clock || '').slice(0, 5) || '—')}</b><span>${esc(
+            showDay ? day.slice(5) : (day || '').slice(5),
+          )}</span></div>
+          <div class="news-body">
+            <div class="news-title">${n.important ? '<i class="news-flag">重要</i>' : ''}${
+              n.aShare ? '<i class="news-flag ashare">A股</i>' : ''
+            }${esc(n.title)}</div>
+            ${summary ? `<p class="news-summary">${esc(summary)}</p>` : ''}
+            ${chips ? `<div class="news-chips">${chips}</div>` : ''}
+          </div>
+        </article>`;
+      })
+      .join('');
+  }
+
+  function renderThemes() {
+    const d = state.hot;
+    if (!d) return;
+    const grid = $('#themeGrid');
+    const themes = d.themes || [];
+    if (!themes.length) {
+      grid.innerHTML = '<div class="monitor-empty">当前暂无热门题材。</div>';
+      return;
+    }
+    grid.innerHTML = themes
+      .map((t) => {
+        const selected = state.newsTheme && normTheme(t.name) === normTheme(state.newsTheme) ? 'selected' : '';
+        const flash = state.flashTheme && normTheme(t.name) === normTheme(state.flashTheme) ? 'flash' : '';
+        const pctLabel =
+          t.pct != null ? fmtPct(t.pct) : t.ztCount ? '涨停主线' : t.newsCount ? '快讯驱动' : '题材';
+        const stocks = (t.stocks || []).length
+          ? t.stocks
+              .map(
+                (s) => `<button class="theme-stock" data-stock-code="${escAttr(s.code6)}">
+                  <span class="ts-name">${esc(s.name)}</span>
+                  <span class="ts-code">${esc(s.code6)}</span>
+                  <span class="ts-badge ${HOT_STATUS_CLS[s.status] || 'news'}">${esc(s.boardLabel || s.status || '热股')}</span>
+                  <span class="ts-pct ${pctClass(s.pct)}">${fmtPct(s.pct)}</span>
+                </button>`,
+              )
+              .join('')
+          : '<div class="theme-empty">暂无关联热股</div>';
+        const badges = [
+          t.ztCount ? `<i class="tb zt">${t.ztCount}家涨停</i>` : '',
+          t.maxBoard >= 2 ? `<i class="tb board">最高${t.maxBoard}板</i>` : '',
+          t.newsCount ? `<i class="tb news">${t.newsCount}条快讯</i>` : '',
+          t.ztFundYi ? `<i class="tb fund">净额 ${t.ztFundYi > 0 ? '+' : ''}${t.ztFundYi.toFixed(2)}亿</i>` : '',
+        ].join('');
+        return `<article class="theme-card ${selected} ${flash}" data-theme-card="${escAttr(t.name)}">
+          <div class="theme-head">
+            <div class="theme-title">
+              <button class="theme-name-btn" data-theme="${escAttr(t.name)}" title="${
+                t.newsCount ? '筛选该题材快讯' : '定位该题材'
+              }">${esc(t.name)}</button>
+              <div class="theme-badges">${badges}</div>
+            </div>
+            <div class="theme-pct ${pctClass(t.pct)}">${pctLabel}<small>热度 ${t.heat ?? '—'}</small></div>
+          </div>
+          <div class="theme-stocks">${stocks}</div>
+          ${
+            t.latestNews
+              ? `<button class="theme-news" data-theme="${escAttr(t.name)}">
+                  <span>${esc((t.latestNews.time || '').slice(11, 16))}</span>${esc(t.latestNews.title)}
+                </button>`
+              : ''
+          }
+        </article>`;
+      })
+      .join('');
+  }
+
+  function normTheme(name) {
+    return String(name || '')
+      .replace(/Ⅱ|Ⅲ/g, '')
+      .replace(/\s+/g, '')
+      .trim();
+  }
+
+  function toggleNewsTheme(name, scroll) {
+    const same = state.newsTheme && normTheme(state.newsTheme) === normTheme(name);
+    const hasNews = newsMatchingTheme(name).length > 0;
+    if (!same && !hasNews) {
+      // 该题材暂无直接快讯：只定位并高亮题材卡，不把快讯列表清空
+      state.flashTheme = name;
+      state.newsTheme = null;
+      renderNewsFilters();
+      renderNews();
+      renderThemes();
+      const card = [...document.querySelectorAll('.theme-card')].find(
+        (el) => normTheme(el.dataset.themeCard) === normTheme(name),
+      );
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    state.flashTheme = null;
+    state.newsTheme = same ? null : name;
+    renderNewsFilters();
+    renderNews();
+    renderThemes();
+    if (!same && scroll) {
+      const panel = document.querySelector('.news-panel');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function openStockModal(code6) {
+    const d = state.hot;
+    const s = state.hotStockIndex.get(String(code6));
+    if (!d || !s) return;
+    const themes = s.themes || (s.themeName ? [s.themeName] : []);
+    const news = (d.news || []).filter((n) => (n.stocks || []).some((x) => x.code6 === s.code6)).slice(0, 5);
+    const metrics = [
+      ['现价', s.price != null ? fmtPrice(s.price) : '—', pctClass(s.pct)],
+      ['涨跌幅', fmtPct(s.pct), pctClass(s.pct)],
+      ['成交额', s.amountYi != null ? `${Number(s.amountYi).toFixed(2)}亿` : '—', ''],
+      ['换手率', s.turnover != null ? `${Number(s.turnover).toFixed(2)}%` : '—', ''],
+      ['涨停净额', s.fundYi != null ? `${s.fundYi > 0 ? '+' : ''}${Number(s.fundYi).toFixed(2)}亿` : '—', pctClass(s.fundYi)],
+      ['首封时间', s.firstTime || '—', ''],
+    ];
+    $('#stockModalBody').innerHTML = `
+      <div class="sm-head">
+        <div>
+          <h3>${esc(s.name)} <span>${esc(s.code6)}</span></h3>
+          <div class="sm-tags">
+            <span class="hstatus ${HOT_STATUS_CLS[s.status] || 'news'}">${esc(s.status || '热股')}${s.boardLabel ? ` · ${esc(s.boardLabel)}` : ''}</span>
+            ${s.industry ? `<span class="pill">${esc(s.industry)}</span>` : ''}
+            ${themes.map((t) => `<button class="theme-chip" data-stock-theme="${escAttr(t)}">${esc(t)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="sm-price ${pctClass(s.pct)}"><b>${s.price != null ? fmtPrice(s.price) : '—'}</b><span>${fmtPct(s.pct)}</span></div>
+      </div>
+      <div class="sm-metrics">
+        ${metrics.map(([k, v, cls]) => `<div><span>${k}</span><b class="${cls}">${v}</b></div>`).join('')}
+      </div>
+      <div class="sm-news">
+        <h4>相关快讯</h4>
+        ${
+          news.length
+            ? news
+                .map(
+                  (n) => `<button class="sm-news-item" data-news-jump="${escAttr(n.id)}">
+                    <span>${esc((n.time || '').slice(11, 16))}</span>${esc(n.title)}
+                  </button>`,
+                )
+                .join('')
+            : '<p class="sm-empty">暂无直接相关快讯，个股来自涨停/强势池或板块领涨。</p>'
+        }
+      </div>`;
+    const modal = $('#stockModal');
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+  }
+
+  function closeStockModal() {
+    $('#stockModal').hidden = true;
+    document.body.classList.remove('modal-open');
+  }
+
+  function fmtClock(iso) {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
+    } catch {
+      return '—';
+    }
   }
 
   function fmtDate(d) {
