@@ -1153,6 +1153,7 @@
     const pos = (f.positives || []).map((x) => `<span class="pos">+ ${esc(x)}</span>`).join('');
     const risk = (f.risks || []).map((x) => `<span class="risk">! ${esc(x)}</span>`).join('');
     const persona = f.personality || {};
+    const reg = f.regulatory || {};
     const themePill = d.theme?.hot
       ? `<span class="pill theme" title="板块涨停≥2家或板块热度≥70">热门题材 · 热度 ${esc(d.theme.heat ?? '—')}</span>`
       : '';
@@ -1190,6 +1191,7 @@
                 <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>涨停日</span>
                 <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来10日模型推演（虚线）</span>
                 <span><i style="background:rgba(88,200,255,.2);height:8px;width:10px;vertical-align:0"></i>推演区间</span>
+                <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>绕异动日</span>
               </div>
             </section>`
           : ''
@@ -1214,11 +1216,23 @@
                 ? `<span class="persona persona-${escAttr(persona.key || 'ordinary')}">股性：${esc(persona.label)}</span>`
                 : ''
             }
+            ${
+              reg.label
+                ? `<span class="reg-badge reg-${escAttr(reg.level || 'low')}" title="${escAttr(reg.note || '')}">异动监管：${esc(reg.label)}</span>`
+                : ''
+            }
             <div class="forecast-meta">
               倾向评分 <b>${num(f.score, 1)}</b> / 100 · 置信度 <b>${esc(f.confidence || '低')}</b>（${num(f.confidenceScore, 0)}）
             </div>
           </div>
           ${persona.desc ? `<p class="persona-desc">${esc(persona.desc)}</p>` : ''}
+          ${
+            reg.label
+              ? `<p class="reg-desc">异动监管：10日 ${reg.ret10 != null ? `${esc(reg.ret10)}%` : '—'} / 3日 ${
+                  reg.ret3 != null ? `${esc(reg.ret3)}%` : '—'
+                } · ${esc(reg.action || '')}${reg.note ? `（${esc(reg.note)}）` : ''}</p>`
+              : ''
+          }
           <div class="prob-bar">
             <i class="up" style="width:${Number(f.upProb) || 0}%"></i>
             <i class="side" style="width:${Number(f.sideProb) || 0}%"></i>
@@ -1543,6 +1557,7 @@
               const pos = (fd.positives || []).map((x) => `<span class="pos">+ ${esc(x)}</span>`).join('');
               const risk = (fd.risks || []).map((x) => `<span class="risk">! ${esc(x)}</span>`).join('');
               const pers = fd.personality || {};
+              const reg = fd.regulatory || {};
               return `<div class="d-forecast ${escAttr(fd.biasKey || 'neutral')}">
                 <div class="d-fc-head">
                   <div class="d-fc-title">
@@ -1551,6 +1566,11 @@
                     ${
                       pers.label
                         ? `<span class="persona persona-${escAttr(pers.key || 'ordinary')}" title="${escAttr(pers.desc || '')}">股性：${esc(pers.label)}</span>`
+                        : ''
+                    }
+                    ${
+                      reg.label
+                        ? `<span class="reg-badge reg-${escAttr(reg.level || 'low')}" title="${escAttr(reg.note || '')}">异动监管：${esc(reg.label)}</span>`
                         : ''
                     }
                   </div>
@@ -1565,6 +1585,13 @@
                   <span>支撑 <b>${esc(sup)}</b></span>
                   <span>压力 <b>${esc(res)}</b></span>
                 </div>
+                ${
+                  reg.label
+                    ? `<div class="d-fc-reg">异动监管：${esc(reg.label)}风险 · 10日 ${
+                        reg.ret10 != null ? `${reg.ret10}%` : '—'
+                      } / 3日 ${reg.ret3 != null ? `${reg.ret3}%` : '—'} · ${esc(reg.action || '')}</div>`
+                    : ''
+                }
                 <div class="signal-list">${pos}${risk}</div>
               </div>`;
             })()
@@ -1589,6 +1616,7 @@
           <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>涨停日</span>
           <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来10日模型推演（虚线）</span>
           <span><i style="background:rgba(88,200,255,.2);height:8px;width:10px;vertical-align:0"></i>推演区间</span>
+          <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>绕异动日</span>
         </div>
       </section>
 
@@ -1909,6 +1937,7 @@
             <rect x="${(cx - bodyW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${bodyH.toFixed(
               1,
             )}" fill="${color}" fill-opacity=".26" stroke="${color}" stroke-width=".8" stroke-dasharray="2 2" rx="0.6"/>
+            ${k.tag ? `<circle cx="${cx}" cy="${(y(k.high) - 5).toFixed(1)}" r="2.4" fill="#f0c46a"/>` : ''}
           </g>`;
         }
         const volH = Math.max(1, ((k.amountYi || 0) / maxVol) * VH);
@@ -2004,7 +2033,7 @@
         <div>开 <b>${Number(k.open).toFixed(2)}</b>　收 <b class="${pctClass(k.pct)}">${Number(k.close).toFixed(2)}</b></div>
         <div>高 <b>${Number(k.high).toFixed(2)}</b>　低 <b>${Number(k.low).toFixed(2)}</b></div>
         <div>涨幅 <b class="${pctClass(k.pct)}">${fmtPct(k.pct)}</b>　${k.forecast ? '基准情景推演' : `额 <b>${k.amountYi != null ? k.amountYi : '—'}亿</b>`}</div>
-        ${k.sealed ? `<div style="color:var(--gold)">${k.board}连板涨停</div>` : ''}`;
+        ${k.sealed ? `<div style="color:var(--gold)">${k.board}连板涨停</div>` : ''}${k.tag ? `<div style="color:#f0c46a">${esc(k.tag)}</div>` : ''}`;
       const wrapRect = wrap.getBoundingClientRect();
       const px = e.clientX - wrapRect.left;
       const py = e.clientY - wrapRect.top;
