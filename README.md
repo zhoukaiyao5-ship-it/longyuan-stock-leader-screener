@@ -58,10 +58,9 @@ GitHub Pages 只能运行静态页面，无法承载本项目的 Node API。公�
 
 1. 用 GitHub 账号登录 Render。
 2. 打开上面的 Blueprint 链接，Render 会读取仓库根目录的 `render.yaml`。
-3. 在环境变量中填入 `TUSHARE_TOKEN`（必填，不要把 Token 提交到 GitHub）。
-4. 可选：填入 `SERVERCHAN_KEY`（Server酱 SendKey，用于手机推送）与 `ADMIN_TOKEN`（管理员 Token，用于手动刷新/测试推送）。
-5. 确认实例为 **Free**、区域为 **Singapore**（面向国内手机访问延迟更低），点击部署。
-6. 部署完成后获得公网地址：`https://longyuan-stock-leader-screener.onrender.com`（服务名固定时）；手机直接打开该地址即可。
+3. 在环境变量中填入 `TUSHARE_TOKEN`（必填，不要把 Token 提交到 GitHub）；`SERVERCHAN_KEY`、`ADMIN_TOKEN` 可先留空，部署后再到 Render 服务的 Environment 里添加。
+4. 确认实例为 **Free**、区域为 **Singapore**（面向国内手机访问延迟更低），点击部署。
+5. 部署完成后获得公网地址：`https://longyuan-stock-leader-screener.onrender.com`（服务名固定时）；手机直接打开该地址即可。
 
 环境变量说明：
 - `TUSHARE_TOKEN`：Tushare Token，必填。

@@ -15,14 +15,10 @@ services:
         value: 0.0.0.0
       - key: TUSHARE_TOKEN
         sync: false
-      - key: SERVERCHAN_KEY
-        sync: false
       - key: SERVERCHAN_MODE
         value: stock
       - key: SERVERCHAN_POLL_MS
         value: "5000"
-      - key: ADMIN_TOKEN
-        sync: false
       - key: AUTO_REFRESH
         value: "1"
       - key: AUTO_REFRESH_MAX_AGE_HOURS
