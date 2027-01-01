@@ -448,6 +448,7 @@
     renderTableHead();
     renderRows(data.stocks || []);
     renderResultMeta(data);
+    renderLeaderRolePanel(data);
     renderPatternPanel(data);
     renderPullbackPanel(data);
     renderWeightPanel();
@@ -805,6 +806,12 @@
         <div class="c-code">${esc(s.code)}<span class="pill ${marketCls}">${esc(s.market)}</span><span>${esc(
       s.industry,
     )}</span>${
+      s.role
+        ? `<span class="pill role-pill role-${escAttr(s.role)}" title="${escAttr(s.roleReason || '')}">${esc(s.roleLabel)}${
+            s.roleRank > 1 ? ` #${s.roleRank}` : ''
+          }</span>`
+        : ''
+    }${
       isW2S && s.themeHot
         ? `<span class="pill theme" title="板块涨停≥2家或板块热度≥70">热门题材</span>`
         : ''
@@ -904,6 +911,43 @@
     $('#dataMeta').textContent = data.builtAt
       ? `${fmtDate(data.date)} 收盘 · ${fmtDateTime(data.builtAt)} 更新 · 缓存 ${(data.availableDates || []).length} 个交易日${seatNote}${themeNote}`
       : `${fmtDate(data.date)} 收盘${seatNote}${themeNote}`;
+  }
+
+  function renderLeaderRolePanel(data) {
+    const panel = $('#leaderRolePanel');
+    const roles = data?.leaderRoles;
+    const show = state.mode === 'emotion' && Boolean(roles);
+    panel.hidden = !show;
+    if (!show) return;
+    const list = (x) => (x ? [x] : []);
+    const cards = [
+      { key: 'first', title: '第一龙头', items: list(roles.first) },
+      { key: 'second', title: '第二龙头', items: list(roles.second) },
+      { key: 'core', title: '中军', items: roles.core || [] },
+      { key: 'follow', title: '跟涨', items: roles.follow || [] },
+    ];
+    $('#roleMeta').textContent = `样本 ${roles.total || 0} 只涨停/炸板 · 第一/第二龙头各 1 只 · 中军 ${(roles.core || []).length} 只`;
+    $('#roleGrid').innerHTML = cards
+      .map(
+        (c) => `<div class="role-card ${c.key}">
+          <div class="role-card-head"><b>${c.title}</b><span>${c.items.length ? `${c.items.length} 只` : '暂无'}</span></div>
+          <div class="role-items">${
+            c.items.length
+              ? c.items
+                  .map(
+                    (x) => `<button class="role-item" data-code="${escAttr(x.code)}" title="${escAttr(x.roleReason || '')}">
+                      <span class="ri-name">${esc(x.name)}</span>
+                      <em>${esc(x.boardLabel)}</em>
+                      <strong>${Number(x.score).toFixed(1)}</strong>
+                      ${x.roleRank > 1 ? `<small>#${x.roleRank}</small>` : ''}
+                    </button>`,
+                  )
+                  .join('')
+              : '<span class="role-empty">—</span>'
+          }</div>
+        </div>`,
+      )
+      .join('');
   }
 
   function renderPatternPanel(data) {
@@ -1021,6 +1065,7 @@
     });
     $('#patternPanel').hidden = !isPattern || !state.dashboard?.patternMeta;
     $('#pullbackPanel').hidden = !isPullback || !state.dashboard?.pullbackMeta;
+    $('#leaderRolePanel').hidden = !isEmotion || !state.dashboard?.leaderRoles;
     $('#boardTitle').textContent = isPullback
       ? '人气回踩榜'
       : isPattern
@@ -1182,14 +1227,14 @@
       ${
         d.kline && d.kline.length > 1
           ? `<section class="review-panel review-chart-panel">
-              <h4>60日 K 线 + 未来10日模型推演 <small>虚线为基准情景推演，非真实行情</small></h4>
+              <h4>60日 K 线 + 未来20日（约1个月）模型推演 <small>虚线为基准情景推演，非真实行情</small></h4>
               <div class="review-kline-wrap">${klineSVG(d.kline, f, { id: 'reviewKlineSvg', crossId: 'reviewKxCross' })}</div>
               <div class="kline-legend">
                 <span><i style="background:#f0c46a"></i>MA5</span>
                 <span><i style="background:#58c8ff"></i>MA10</span>
                 <span><i style="background:#a78bfa"></i>MA20</span>
                 <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>涨停日</span>
-                <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来10日模型推演（虚线）</span>
+                <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来20日模型推演（虚线）</span>
                 <span><i style="background:rgba(88,200,255,.2);height:8px;width:10px;vertical-align:0"></i>推演区间</span>
                 <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>绕异动日</span>
               </div>
@@ -1208,7 +1253,7 @@
         </section>
 
         <section class="review-panel">
-          <h4>10日走势倾向 <small>规则化判断，非统计保证</small></h4>
+          <h4>20日（约1个月）走势倾向 <small>规则化判断，非统计保证</small></h4>
           <div class="forecast-head">
             <span class="bias ${escAttr(f.biasKey || 'neutral')}">${esc(f.bias || '震荡')}</span>
             ${
@@ -1244,7 +1289,7 @@
             <span>下行 <b>${Number(f.downProb) || 0}%</b></span>
           </div>
           <div class="forecast-levels">
-            <div class="level-box"><span>10日推演区间（ATR）</span><b>${num(f.expectedLow)} – ${num(f.expectedHigh)}</b></div>
+            <div class="level-box"><span>20日推演区间（ATR）</span><b>${num(f.expectedLow)} – ${num(f.expectedHigh)}</b></div>
             <div class="level-box"><span>区间幅度</span><b>约 ±${num((Number(f.expectedRangePct) || 0) / 2, 1)}%</b></div>
             <div class="level-box"><span>支撑</span>${levels(f.support)}</div>
             <div class="level-box"><span>压力</span>${levels(f.resistance)}</div>
@@ -1395,6 +1440,13 @@
             }
             <span class="pill ${marketCls}">${esc(d.market)}</span>
             <span class="pill">${esc(d.industry)}</span>
+            ${
+              d.leaderRole
+                ? `<span class="pill role-pill role-${escAttr(d.leaderRole.role)}" title="${escAttr(d.leaderRole.reason || '')}">${esc(
+                    d.leaderRole.label,
+                  )}${d.leaderRole.rank > 1 ? ` #${d.leaderRole.rank}` : ''}</span>`
+                : ''
+            }
             ${
               d.themeHot
                 ? `<span class="pill theme" title="板块涨停≥2家或板块热度≥70">热门题材 · 热度 ${d.themeHeat ?? '—'}</span>`
@@ -1581,7 +1633,7 @@
                 </div>
                 <p class="d-fc-summary">${esc(fd.summary || '')}</p>
                 <div class="d-fc-levels">
-                  <span>10日区间 <b>${fd.expectedLow ?? '—'} – ${fd.expectedHigh ?? '—'}</b></span>
+                  <span>${fd.horizon || 20}日区间 <b>${fd.expectedLow ?? '—'} – ${fd.expectedHigh ?? '—'}</b></span>
                   <span>支撑 <b>${esc(sup)}</b></span>
                   <span>压力 <b>${esc(res)}</b></span>
                 </div>
@@ -1600,7 +1652,7 @@
 
       <section class="d-panel">
         <div class="d-panel-head">
-          <h3>60日 K 线 + 未来10日模型推演</h3>
+          <h3>60日 K 线 + 未来20日（约1个月）模型推演</h3>
           <span>涨停 ${d.limit30} 次 / 30日 · 当前 ${
             d.yin?.days > 0 ? `${d.yin.days}连阴` : esc(d.boardLabel)
           }</span>
@@ -1614,7 +1666,7 @@
           <span><i style="background:#58c8ff"></i>MA10</span>
           <span><i style="background:#a78bfa"></i>MA20</span>
           <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>涨停日</span>
-          <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来10日模型推演（虚线）</span>
+          <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来20日模型推演（虚线）</span>
           <span><i style="background:rgba(88,200,255,.2);height:8px;width:10px;vertical-align:0"></i>推演区间</span>
           <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>绕异动日</span>
         </div>
@@ -1843,7 +1895,7 @@
 
   function klineSVG(kline, forecast, opts = {}) {
     if (!kline || kline.length < 2) return '<div class="empty-mini">暂无 K 线数据</div>';
-    const future = (forecast?.futureKline || []).slice(0, 10).filter((b) => Number.isFinite(Number(b.close)));
+    const future = (forecast?.futureKline || []).slice(0, 20).filter((b) => Number.isFinite(Number(b.close)));
     const all = [...kline, ...future];
     const histN = kline.length;
     const n = all.length;
@@ -1909,7 +1961,7 @@
     const dateLabels = all
       .map((k, i) => {
         if (i >= histN) {
-          if (i !== histN && i !== n - 1 && i !== histN + 4) return '';
+          if (i !== histN && i !== n - 1 && i !== histN + 9) return '';
           return `<text x="${x(i).toFixed(1)}" y="${H - 4}" fill="#58c8ff" font-size="8.5" text-anchor="middle" font-family="Bahnschrift,Consolas,monospace">${esc(
             k.date,
           )}</text>`;
@@ -2176,6 +2228,10 @@
         e.preventDefault();
         openStock(row.dataset.code);
       }
+    });
+    $('#roleGrid').addEventListener('click', (e) => {
+      const item = e.target.closest('.role-item[data-code]');
+      if (item) openStock(item.dataset.code);
     });
     $('#sectorList').addEventListener('click', (e) => {
       const row = e.target.closest('.sector-row');

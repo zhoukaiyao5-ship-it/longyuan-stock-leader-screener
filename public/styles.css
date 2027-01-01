@@ -1168,3 +1168,37 @@ body.review-open { overflow: hidden; }
 .reg-desc { font-size: 9.5px; color: var(--muted-2); line-height: 1.7; margin-top: 4px; }
 .d-fc-reg { margin-top: 6px; font-size: 9px; color: var(--muted); line-height: 1.7; padding: 5px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line); }
 .d-forecast .reg-badge { margin-left: 2px; }
+
+/* ---------- 龙头地位 ---------- */
+.flag-role { color: #ffe3a3; background: rgba(240, 196, 106, 0.12); border-color: rgba(240, 196, 106, 0.28); }
+.role-panel {
+  margin: 2px 0 10px; padding: 12px 14px; border: 1px solid rgba(240, 196, 106, 0.2); border-radius: 11px;
+  background: linear-gradient(120deg, rgba(240, 196, 106, 0.055), rgba(255, 77, 99, 0.025));
+}
+.role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.role-card { border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: rgba(8, 13, 21, 0.55); }
+.role-card.first { border-color: rgba(255, 77, 99, 0.3); background: rgba(255, 77, 99, 0.055); }
+.role-card.second { border-color: rgba(240, 196, 106, 0.26); background: rgba(240, 196, 106, 0.045); }
+.role-card.core { border-color: rgba(88, 200, 255, 0.2); }
+.role-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.role-card-head b { font-size: 10.5px; color: var(--gold-2); letter-spacing: .3px; }
+.role-card-head span { font-size: 8.5px; color: var(--muted-2); }
+.role-items { display: flex; flex-wrap: wrap; gap: 4px; }
+.role-item {
+  display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03); border-radius: 6px; padding: 3px 6px;
+  font-size: 9.5px; color: var(--text); cursor: pointer; transition: all .15s;
+}
+.role-item:hover { border-color: rgba(240, 196, 106, 0.35); background: rgba(240, 196, 106, 0.06); }
+.role-item em { font-style: normal; font-size: 8px; color: var(--muted-2); }
+.role-item strong { font-family: var(--num); font-size: 9.5px; color: var(--gold-2); font-weight: 600; }
+.role-item small { font-family: var(--num); font-size: 8px; color: var(--muted-2); }
+.role-empty { font-size: 9px; color: var(--muted-2); }
+.pill.role-pill.role-first { color: #ffd0d6; background: var(--red-dim); border-color: rgba(255, 77, 99, 0.26); }
+.pill.role-pill.role-second { color: #ffe3a3; background: rgba(240, 196, 106, 0.1); border-color: rgba(240, 196, 106, 0.24); }
+.pill.role-pill.role-core { color: #bde9ff; background: rgba(88, 200, 255, 0.09); border-color: rgba(88, 200, 255, 0.2); }
+.pill.role-pill.role-follow { color: var(--muted); background: rgba(255, 255, 255, 0.04); border-color: var(--line); }
+@media (max-width: 760px) {
+  .role-grid { grid-template-columns: 1fr; }
+  .role-panel { padding: 10px 11px; }
+}
