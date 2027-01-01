@@ -1145,3 +1145,14 @@ body.review-open { overflow: hidden; }
   .d-fc-levels { gap: 4px 10px; }
   .review-kline-wrap { padding: 4px 4px 0; }
 }
+
+/* ---------- 股性标签 ---------- */
+.persona {
+  display: inline-block; font-size: 9px; line-height: 1.7; padding: 1px 6px; border-radius: 5px;
+  border: 1px solid var(--line); color: var(--muted); background: rgba(255, 255, 255, 0.035); white-space: nowrap;
+}
+.persona-dragon { color: #ffd0d6; background: var(--red-dim); border-color: rgba(255, 77, 99, 0.25); }
+.persona-hot { color: #ffe3a3; background: rgba(240, 196, 106, 0.1); border-color: rgba(240, 196, 106, 0.24); }
+.persona-follower { color: #bde9ff; background: rgba(88, 200, 255, 0.09); border-color: rgba(88, 200, 255, 0.2); }
+.persona-ordinary { color: var(--muted); background: rgba(255, 255, 255, 0.04); border-color: var(--line); }
+.persona-desc { font-size: 9.5px; color: var(--muted-2); line-height: 1.7; margin-top: 6px; }

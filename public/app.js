@@ -1152,6 +1152,7 @@
     ];
     const pos = (f.positives || []).map((x) => `<span class="pos">+ ${esc(x)}</span>`).join('');
     const risk = (f.risks || []).map((x) => `<span class="risk">! ${esc(x)}</span>`).join('');
+    const persona = f.personality || {};
     const themePill = d.theme?.hot
       ? `<span class="pill theme" title="板块涨停≥2家或板块热度≥70">热门题材 · 热度 ${esc(d.theme.heat ?? '—')}</span>`
       : '';
@@ -1208,10 +1209,16 @@
           <h4>10日走势倾向 <small>规则化判断，非统计保证</small></h4>
           <div class="forecast-head">
             <span class="bias ${escAttr(f.biasKey || 'neutral')}">${esc(f.bias || '震荡')}</span>
+            ${
+              persona.label
+                ? `<span class="persona persona-${escAttr(persona.key || 'ordinary')}">股性：${esc(persona.label)}</span>`
+                : ''
+            }
             <div class="forecast-meta">
               倾向评分 <b>${num(f.score, 1)}</b> / 100 · 置信度 <b>${esc(f.confidence || '低')}</b>（${num(f.confidenceScore, 0)}）
             </div>
           </div>
+          ${persona.desc ? `<p class="persona-desc">${esc(persona.desc)}</p>` : ''}
           <div class="prob-bar">
             <i class="up" style="width:${Number(f.upProb) || 0}%"></i>
             <i class="side" style="width:${Number(f.sideProb) || 0}%"></i>
@@ -1535,11 +1542,17 @@
               const res = (fd.resistance || []).map((x) => `${x.price}(${x.label})`).join(' / ') || '—';
               const pos = (fd.positives || []).map((x) => `<span class="pos">+ ${esc(x)}</span>`).join('');
               const risk = (fd.risks || []).map((x) => `<span class="risk">! ${esc(x)}</span>`).join('');
+              const pers = fd.personality || {};
               return `<div class="d-forecast ${escAttr(fd.biasKey || 'neutral')}">
                 <div class="d-fc-head">
                   <div class="d-fc-title">
                     <span>未来${fd.horizon || 10}日走势预测</span>
                     <span class="bias ${escAttr(fd.biasKey || 'neutral')}">${esc(fd.bias || '震荡')}</span>
+                    ${
+                      pers.label
+                        ? `<span class="persona persona-${escAttr(pers.key || 'ordinary')}" title="${escAttr(pers.desc || '')}">股性：${esc(pers.label)}</span>`
+                        : ''
+                    }
                   </div>
                   <div class="d-fc-meta">
                     倾向评分 <b>${Number(fd.score) || 0}</b>/100 · 置信度 <b>${esc(fd.confidence || '低')}</b> · 上行/震荡/下行

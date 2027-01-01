@@ -1,4 +1,7 @@
 config.json
+render-key.txt
+serverchan-key.txt
+data/push-state.json
 data/cache/*
 !data/cache/*.json.gz
 !data/cache/meta.json
