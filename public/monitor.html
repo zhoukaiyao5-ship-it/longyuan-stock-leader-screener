@@ -7,7 +7,7 @@
   <meta name="description" content="盘中追踪强势龙头的大额抛压与承接，东方财富 3 秒逐笔聚合，识别强承接、承接中与抛压失控。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1019'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23f0c46a'%3E龙%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css?v=1.0.16" />
-  <link rel="stylesheet" href="monitor.css?v=1.0.6" />
+  <link rel="stylesheet" href="monitor.css?v=1.0.7" />
 </head>
 <body class="monitor-page">
   <div class="bg-grid"></div>
@@ -132,6 +132,39 @@
           <div class="hot-stat"><span>热门题材</span><b>—</b></div>
           <div class="hot-stat"><span>A股快讯</span><b>—</b></div>
         </div>
+
+        <div class="push-bar">
+          <div class="push-state">
+            <span id="pushDot" class="push-dot"></span>
+            <b>Server酱手机通知</b>
+            <span id="pushStatusText">检查推送状态…</span>
+          </div>
+          <button id="pushSetupBtn" class="btn-ghost">配置通知</button>
+        </div>
+        <div id="pushPanel" class="push-panel" hidden>
+          <p class="push-help">新快讯出现后，服务端每 5 秒检查一次并立即推送到手机 Server酱 App；标题优先显示对应个股，正文列出关联个股与题材。关闭浏览器后仍会继续推送。</p>
+          <div class="push-form">
+            <label class="push-field">
+              <span>Server酱 SendKey</span>
+              <input id="pushKeyInput" type="password" placeholder="粘贴 Server酱 App 里的 SendKey" autocomplete="off" spellcheck="false" />
+            </label>
+            <label class="push-field">
+              <span>推送范围</span>
+              <select id="pushModeSelect">
+                <option value="stock">A股相关（个股/题材领涨，推荐）</option>
+                <option value="important">重要快讯</option>
+                <option value="all">全部快讯</option>
+              </select>
+            </label>
+            <div class="push-buttons">
+              <button id="pushSaveBtn" class="btn-primary sm">保存并开启</button>
+              <button id="pushTestBtn" class="btn-ghost">发送测试</button>
+              <button id="pushClearBtn" class="btn-text" hidden>关闭推送</button>
+            </div>
+          </div>
+          <p id="pushMsg" class="push-msg"></p>
+          <p class="push-note">获取 SendKey：打开手机 Server酱 App（或 sct.ftqq.com 微信登录）→ 复制 SendKey。免费账号每日推送额度有限，若提示额度不足请在 Server酱侧调整套餐；仅推送到你自己的微信/App。</p>
+        </div>
         <div class="hot-layout">
           <section class="hot-panel news-panel">
             <div class="hot-panel-head">
@@ -209,6 +242,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="monitor.js?v=1.0.7"></script>
+  <script src="monitor.js?v=1.0.8"></script>
 </body>
 </html>

@@ -19,6 +19,8 @@
     newsFilter: 'all',
     newsTheme: null,
     flashTheme: null,
+    push: null,
+    pushAutoOpened: false,
   };
 
   const STATUS_META = {
@@ -43,6 +45,10 @@
 
   function init() {
     bind();
+    loadPushStatus();
+    setInterval(() => {
+      if (!document.hidden) loadPushStatus();
+    }, 30000);
     load(true);
   }
 
@@ -89,6 +95,144 @@
       }
     });
     bindHotEvents();
+    bindPushEvents();
+  }
+
+  function bindPushEvents() {
+    $('#pushSetupBtn').addEventListener('click', () => {
+      const panel = $('#pushPanel');
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) loadPushStatus();
+    });
+    $('#pushSaveBtn').addEventListener('click', savePushConfig);
+    $('#pushTestBtn').addEventListener('click', sendPushTest);
+    $('#pushClearBtn').addEventListener('click', clearPushConfig);
+  }
+
+  async function loadPushStatus() {
+    try {
+      const res = await fetch('/api/push/status', { cache: 'no-store' });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+      state.push = json;
+      renderPushStatus();
+    } catch (err) {
+      const el = $('#pushStatusText');
+      if (el) el.textContent = `推送状态获取失败：${err.message}`;
+    }
+  }
+
+  function setPushMsg(text, isError) {
+    const el = $('#pushMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('error', Boolean(isError));
+  }
+
+  function renderPushStatus() {
+    const p = state.push;
+    if (!p) return;
+    const dot = $('#pushDot');
+    dot.className = `push-dot${p.configured && p.enabled ? ' on' : ''}${p.lastError ? ' error' : ''}`;
+    let text;
+    if (p.configured) {
+      text = `${p.enabled ? '已开启' : '已保存'} · ${p.modeLabel || p.mode} · 已推送 ${p.sentCount || 0} 条`;
+      if (p.lastPushAt) text += ` · 最近 ${fmtClock(p.lastPushAt)}`;
+      if (p.lastError) text += ` · 最近失败：${p.lastError}`;
+    } else {
+      text = '未配置 · 点击右侧「配置通知」';
+    }
+    $('#pushStatusText').textContent = text;
+    $('#pushStatusText').title = text;
+    $('#pushSetupBtn').textContent = p.configured ? '修改配置' : '配置通知';
+    $('#pushModeSelect').value = p.mode || 'stock';
+    const input = $('#pushKeyInput');
+    input.placeholder = p.configured
+      ? `已保存（尾号 ${p.keyTail || '****'}），留空保持不变`
+      : '粘贴 Server酱 App 里的 SendKey';
+    $('#pushClearBtn').hidden = !p.configured;
+    if (!p.configured && !state.pushAutoOpened) {
+      state.pushAutoOpened = true;
+      $('#pushPanel').hidden = false;
+    }
+  }
+
+  async function savePushConfig() {
+    const btn = $('#pushSaveBtn');
+    const key = $('#pushKeyInput').value.trim();
+    const mode = $('#pushModeSelect').value;
+    if (!state.push?.configured && !key) {
+      setPushMsg('请先粘贴 Server酱 SendKey', true);
+      $('#pushKeyInput').focus();
+      return;
+    }
+    btn.disabled = true;
+    setPushMsg('正在保存并测试配置…');
+    try {
+      const res = await fetch('/api/push/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: key || undefined, mode }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+      state.push = json;
+      state.pushAutoOpened = true;
+      $('#pushKeyInput').value = '';
+      renderPushStatus();
+      setPushMsg('已保存并开启。新快讯出现后会自动推送到手机 Server酱。');
+      setTimeout(() => {
+        if (state.push?.configured) $('#pushPanel').hidden = true;
+      }, 900);
+    } catch (err) {
+      setPushMsg(`保存失败：${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function sendPushTest() {
+    const btn = $('#pushTestBtn');
+    btn.disabled = true;
+    setPushMsg('正在发送测试消息…');
+    try {
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+      setPushMsg('测试已发送，请查看手机 Server酱 App。');
+      if (json.status) {
+        state.push = json.status;
+        renderPushStatus();
+      } else {
+        await loadPushStatus();
+      }
+    } catch (err) {
+      setPushMsg(`测试失败：${err.message}`, true);
+      await loadPushStatus();
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function clearPushConfig() {
+    const btn = $('#pushClearBtn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/push/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clear: true, mode: $('#pushModeSelect').value }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+      state.push = json;
+      renderPushStatus();
+      setPushMsg('已关闭手机推送。');
+    } catch (err) {
+      setPushMsg(`关闭失败：${err.message}`, true);
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   function bindHotEvents() {

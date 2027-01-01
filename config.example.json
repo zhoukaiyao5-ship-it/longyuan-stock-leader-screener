@@ -8,5 +8,8 @@
   "requestIntervalMs": 330,
   "autoRefresh": true,
   "autoRefreshMaxAgeHours": 0,
-  "refreshCooldownMs": 300000
+  "refreshCooldownMs": 300000,
+  "serverChanKey": "",
+  "serverChanMode": "stock",
+  "serverChanPollMs": 5000
 }

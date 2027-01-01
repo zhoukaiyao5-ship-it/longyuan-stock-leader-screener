@@ -12,12 +12,21 @@ const market = require('./lib/market');
 const screener = require('./lib/screener');
 const minuteMonitor = require('./lib/minute_monitor');
 const hotRadar = require('./lib/hot_radar');
+const newsPush = require('./lib/news_push');
+const review = require('./lib/review');
 
 const PORT = Number(process.env.PORT || config.port || 8787);
 const HOST = config.host || '127.0.0.1';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const startedAt = Date.now();
 let lastRefreshAt = 0;
+
+// 公开部署（Render）时，写配置 / 测试推送 / 手动刷新需管理员 Token；本机不受限
+function adminAllowed(req) {
+  if (!process.env.RENDER) return true;
+  const expected = String(config.adminToken || '').trim();
+  return Boolean(expected) && String(req.headers['x-admin-token'] || '') === expected;
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -113,6 +122,13 @@ async function handleApi(req, res, url) {
   }
 
   if (pathname === '/api/refresh' && method === 'POST') {
+    if (!adminAllowed(req)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: '公开部署已关闭手动刷新；数据会在服务启动时自动更新。',
+      });
+      return true;
+    }
     let body = {};
     try {
       body = await readBody(req);
@@ -167,6 +183,66 @@ async function handleApi(req, res, url) {
         error: `热点数据获取失败：${err.message}`,
         market: minuteMonitor.marketState(),
       });
+    }
+    return true;
+  }
+
+  if ((pathname === '/api/review' || pathname.startsWith('/api/review/')) && method === 'GET') {
+    const code = pathname.startsWith('/api/review/')
+      ? decodeURIComponent(pathname.slice('/api/review/'.length))
+      : url.searchParams.get('code');
+    try {
+      const data = review.getReview(code, url.searchParams.get('date') || undefined);
+      sendJson(res, 200, data);
+    } catch (err) {
+      const status = err.status || 500;
+      if (status >= 500) console.error('[api] review', err.message);
+      sendJson(res, status, { ok: false, error: err.message || '审视失败' });
+    }
+    return true;
+  }
+
+  if (pathname === '/api/push/status' && method === 'GET') {
+    sendJson(res, 200, newsPush.getStatus());
+    return true;
+  }
+
+  if (pathname === '/api/push/config' && method === 'POST') {
+    if (!adminAllowed(req)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: '公开部署请在 Render 的环境变量中配置 SERVERCHAN_KEY（不要把 SendKey 发给他人）。',
+      });
+      return true;
+    }
+    try {
+      const body = await readBody(req);
+      const status = newsPush.setConfig({
+        key: body?.key,
+        mode: body?.mode,
+        clear: Boolean(body?.clear),
+      });
+      sendJson(res, 200, { ok: true, ...status });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return true;
+  }
+
+  if (pathname === '/api/push/test' && method === 'POST') {
+    if (!adminAllowed(req)) {
+      sendJson(res, 403, {
+        ok: false,
+        error: '公开部署仅允许通过 Render 环境变量配置 ServerChan，测试推送已关闭。',
+      });
+      return true;
+    }
+    try {
+      const result = await newsPush.sendTest();
+      sendJson(res, 200, result);
+    } catch (err) {
+      const status = /请先保存|未配置/.test(err.message) ? 400 : 502;
+      sendJson(res, status, { ok: false, error: err.message, push: newsPush.getStatus() });
     }
     return true;
   }
@@ -278,6 +354,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 store.loadFromDisk();
+newsPush.start();
 
 server.listen(PORT, HOST, () => {
   console.log('');

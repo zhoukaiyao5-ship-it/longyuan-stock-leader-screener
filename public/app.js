@@ -10,7 +10,7 @@
     date: null,
     mode: 'emotion',
     defaults: null,
-    weights: { emotion: null, trend: null, yin: null, w2s: null },
+    weights: { emotion: null, trend: null, yin: null, w2s: null, pattern: null, pullback: null },
     detailCache: new Map(),
     reqId: 0,
     pollTimer: null,
@@ -18,6 +18,7 @@
     sectorsSig: '',
     refreshWasLatest: false,
     chart: null,
+    review: { data: null, loading: false, error: null, code: '' },
   };
 
   const WEIGHT_META = {
@@ -55,6 +56,21 @@
       ['sector', '板块强度'],
       ['trend', '趋势形态'],
       ['recency', '时效'],
+    ],
+    pattern: [
+      ['turn', '换手活跃'],
+      ['range', '日内弹性'],
+      ['low', '低位超跌'],
+      ['vol', '量能变化'],
+      ['ma', '均线结构'],
+      ['fund', '资金特征'],
+    ],
+    pullback: [
+      ['trend', '上升趋势'],
+      ['touch', '回踩20日线'],
+      ['pop', '人气活跃'],
+      ['theme', '热门题材'],
+      ['fund', '资金承接'],
     ],
   };
 
@@ -108,6 +124,12 @@
         $('#boot').hidden = true;
         $('#app').hidden = false;
         await loadInitial();
+        const rp = new URLSearchParams(location.search).get('review');
+        if (rp) {
+          openReviewModal();
+          $('#reviewInput').value = rp;
+          loadReview(rp);
+        }
         if (status.job.running) {
           state.refreshWasLatest = true;
           showBanner(status.job);
@@ -159,6 +181,8 @@
     state.weights.trend = { ...data.defaults.weights.trend };
     state.weights.yin = { ...data.defaults.weights.yin };
     state.weights.w2s = { ...data.defaults.weights.w2s };
+    state.weights.pattern = { ...data.defaults.weights.pattern };
+    state.weights.pullback = { ...data.defaults.weights.pullback };
     state.date = data.date;
     populateDates(data.availableDates || []);
     populateIndustries(data.allSectors || []);
@@ -405,6 +429,12 @@
     if (data.defaults) state.defaults = data.defaults;
     if (!state.weights.emotion && data.defaults) state.weights.emotion = { ...data.defaults.weights.emotion };
     if (!state.weights.trend && data.defaults) state.weights.trend = { ...data.defaults.weights.trend };
+    if (!state.weights.pattern && data.defaults?.weights?.pattern) {
+      state.weights.pattern = { ...data.defaults.weights.pattern };
+    }
+    if (!state.weights.pullback && data.defaults?.weights?.pullback) {
+      state.weights.pullback = { ...data.defaults.weights.pullback };
+    }
 
     populateDates(data.availableDates || []);
     populateIndustries(data.allSectors || []);
@@ -418,6 +448,8 @@
     renderTableHead();
     renderRows(data.stocks || []);
     renderResultMeta(data);
+    renderPatternPanel(data);
+    renderPullbackPanel(data);
     renderWeightPanel();
 
     if (state.status && !state.status.job?.running) {
@@ -638,7 +670,13 @@
     const isTrend = state.mode === 'trend';
     const isYin = state.mode === 'yin';
     const isW2S = state.mode === 'w2s';
-    const cols = isW2S
+    const isPattern = state.mode === 'pattern';
+    const isPullback = state.mode === 'pullback';
+    const cols = isPullback
+      ? ['排名', '股票', '回踩评分', '回踩特征', '现价 / 涨幅', '成交额 / 换手', '主力净额', '所属板块', '龙头信号']
+      : isPattern
+      ? ['排名', '股票', '形态评分', '形态特征', '现价 / 涨幅', '成交额 / 换手', '主力净额', '所属板块', '龙头信号']
+      : isW2S
       ? ['排名', '股票', '转强评分', '分歧→转强', '现价 / 涨幅', '成交额 / 换手', '主力净额', '题材 / 板块', '龙头信号']
       : isYin
         ? ['排名', '股票', '吸筹评分', '连阴', '现价 / 涨幅', '成交额 / 换手', '区间净流入', '所属板块', '龙头信号']
@@ -664,7 +702,12 @@
     if (!stocks.length) {
       listEl.innerHTML = '';
       const emptyText = $('#emptyState p');
-      if (state.mode === 'w2s') {
+      if (state.mode === 'pullback') {
+        emptyText.textContent =
+          '当前最热门行业中，没有同时满足“上升趋势、刚好回踩20日线、人气活跃”的股票；可换日期、把换手率下限降到 3% 以下（或不限），或放宽成交额过滤。';
+      } else if (state.mode === 'pattern') {
+        emptyText.textContent = '当前没有满足“首板前 10 日形态接近龙头启动前形态”的股票；可换日期、放宽换手/成交额过滤，或下调最低成交额。';
+      } else if (state.mode === 'w2s') {
         const hot = $('#hotThemeFilter').value !== '0';
         emptyText.textContent = hot
           ? '当前没有满足“分歧后弱转强、距转强 0–3 日、且属于热门题材”的股票；可切换「不限题材」或放宽成交额/换手过滤。'
@@ -691,6 +734,8 @@
     const isTrend = state.mode === 'trend';
     const isYin = state.mode === 'yin';
     const isW2S = state.mode === 'w2s';
+    const isPattern = state.mode === 'pattern';
+    const isPullback = state.mode === 'pullback';
     const yinFlow = isYin ? $('#flowTypeFilter')?.value || 'total' : 'total';
     const flags = (s.flags || []).length
       ? s.flags
@@ -730,7 +775,15 @@
     const amountSub = `换手 <span class="${s.turnover != null && s.turnover >= 15 ? 'accent' : ''}">${
       s.turnover != null ? s.turnover.toFixed(1) : '—'
     }</span>%`;
-    const col4 = isW2S
+    const col4 = isPullback
+      ? `<span class="board-badge pullback">回踩20日线</span>
+         <div class="sub-num">距MA20 ${s.pullback?.distMa20 != null ? `${s.pullback.distMa20 >= 0 ? '+' : ''}${s.pullback.distMa20}%` : '—'} · 20日 ${
+           s.gain20 != null ? fmtPct(s.gain20) : '—'
+         }</div>`
+      : isPattern
+      ? `<span class="board-badge pattern">启动形态</span>
+         <div class="sub-num">今换 ${s.turnover ?? '—'}% · 今振 ${s.pattern?.todayRange ?? '—'}%</div>`
+      : isW2S
       ? `<span class="board-badge w2s">弱转强</span>
          <div class="sub-num">${s.w2s?.daysSince === 0 ? '今日转强' : `D-${s.w2s?.daysSince ?? '—'} · +${s.w2s?.reversalPct ?? '—'}%`}</div>`
       : isYin
@@ -742,7 +795,7 @@
           : `<span class="board-badge ${boardCls}">${esc(s.boardLabel)}</span>`;
 
     return `<article class="stock-row" data-code="${escAttr(s.code)}" tabindex="0" role="button"
-      aria-label="${escAttr(`${s.name}，${isW2S ? '转强评分' : isYin ? '吸筹评分' : '龙头评分'} ${s.score}`)}" style="animation-delay:${Math.min(
+      aria-label="${escAttr(`${s.name}，${isPullback ? '回踩评分' : isPattern ? '形态评分' : isW2S ? '转强评分' : isYin ? '吸筹评分' : '龙头评分'} ${s.score}`)}" style="animation-delay:${Math.min(
       index * 18,
       260,
     )}ms" title="${escAttr((s.reasons || []).join('；'))}">
@@ -808,8 +861,15 @@
           ? '阴线吸筹候选'
           : state.mode === 'w2s'
             ? '弱转强候选'
-            : '情绪候选';
-    let text = `${modeName} <b class="accent">${c.candidates || 0}</b> 只 · 命中 <b class="accent">${c.matched || 0}</b> 只`;
+            : state.mode === 'pattern'
+              ? '启动形态候选'
+              : state.mode === 'pullback'
+                ? '人气回踩候选'
+                : '情绪候选';
+    let text =
+      state.mode === 'pattern'
+        ? `启动形态 · 扫描 <b class="accent">${c.candidates || 0}</b> 只 · 命中 <b class="accent">${c.matched || 0}</b> 只`
+        : `${modeName} <b class="accent">${c.candidates || 0}</b> 只 · 命中 <b class="accent">${c.matched || 0}</b> 只`;
     if (c.matched > (c.returned || 0)) text += ` · 展示前 ${c.returned}`;
     const industry = $('#industryFilter').value;
     const turnoverMin = Number($('#turnoverFilter').value || 0);
@@ -844,6 +904,69 @@
     $('#dataMeta').textContent = data.builtAt
       ? `${fmtDate(data.date)} 收盘 · ${fmtDateTime(data.builtAt)} 更新 · 缓存 ${(data.availableDates || []).length} 个交易日${seatNote}${themeNote}`
       : `${fmtDate(data.date)} 收盘${seatNote}${themeNote}`;
+  }
+
+  function renderPatternPanel(data) {
+    const panel = $('#patternPanel');
+    const meta = data?.patternMeta;
+    const show = state.mode === 'pattern' && Boolean(meta);
+    panel.hidden = !show;
+    if (!show) return;
+    const st = meta.stats || {};
+    const med = (key, mul = 1, suffix = '', digits = 1) => {
+      const s = st[key];
+      if (!s || s.median == null) return '—';
+      return `${(Number(s.median) * mul).toFixed(digits)}${suffix}`;
+    };
+    const cards = [
+      ['平均振幅', med('amp10', 1, '%'), '10日 (高-低)/昨收'],
+      ['日波动', med('retStd', 1, '%'), '10日涨跌幅标准差'],
+      ['后5/前5量能', med('volRatio', 1, '', 2), '1 = 持平，<1 缩量'],
+      ['均线粘合', med('maDisp', 1, '%'), 'MA5/10/20 离散度'],
+      ['距60日高', med('highDist', 1, '%'), '启动前位置'],
+      ['区间位置', med('rangePos', 100, '%'), '60日高低区间'],
+      ['5日主力占比', med('main5Ratio', 100, '%', 2), '净额 / 成交额'],
+      ['小实体占比', med('smallBodyRatio', 100, '%', 0), '实体≤2% 且涨跌≤3.5%'],
+    ];
+    $('#patternProfileMeta').textContent = `${
+      meta.fallback ? '样本不足，使用默认阈值' : `样本 ${meta.sampleCount} 次`
+    } · ${meta.stockCount} 只龙头 · ${fmtDate(meta.dateStart)}–${fmtDate(meta.dateEnd)} · 模型 ${
+      meta.model?.version || 'v2'
+    }`;
+    $('#patternStats').innerHTML = cards
+      .map(
+        ([label, value, sub]) => `<div class="pattern-stat"><span>${label}</span><b>${esc(value)}</b><em>${esc(
+          sub,
+        )}</em></div>`,
+      )
+      .join('');
+    const v = meta.model?.validation;
+    const note = $('#patternNote');
+    if (note) {
+      note.textContent = `样本中位仅用于描述龙头启动前特征；v2 评分改为横截面百分位，权重按「未来 10 日走出 3 连板」的区分度校准。${
+        v
+          ? `2026-12-25 缓存校验：${v.rows} 个股票日 / ${v.positives} 次 3 连板，AUC ${v.aucAll}（样本外 ${v.aucTest}）；评分 ≥75 组 3 连板率约为基准的 ${v.score75Lift} 倍。`
+          : ''
+      }样本仅 60 个交易日，仍需更长周期验证。`;
+    }
+  }
+
+  function renderPullbackPanel(data) {
+    const panel = $('#pullbackPanel');
+    const meta = data?.pullbackMeta;
+    const show = state.mode === 'pullback' && Boolean(meta);
+    panel.hidden = !show;
+    if (!show) return;
+    const themes = meta.hotThemes || [];
+    $('#pullbackMeta').textContent = `热度前 ${meta.topN} · ${themes.length} 个行业 · ${fmtDate(data.date)}`;
+    $('#pullbackHot').innerHTML = themes
+      .map(
+        (t) => `<span class="hot-theme-chip ${t.rank <= 3 ? 'top' : ''}">
+          <b>${t.rank}</b>${esc(t.name)}
+          <em>${t.limitUp}涨停 · 热度 ${t.heat} · 上涨${t.upRatio}%</em>
+        </span>`,
+      )
+      .join('');
   }
 
   /* ---------------- Weight panel ---------------- */
@@ -884,6 +1007,8 @@
     const isTrend = state.mode === 'trend';
     const isYin = state.mode === 'yin';
     const isW2S = state.mode === 'w2s';
+    const isPattern = state.mode === 'pattern';
+    const isPullback = state.mode === 'pullback';
     const isEmotion = state.mode === 'emotion';
     $('#boardFilterLabel').parentElement.hidden = !isEmotion;
     $('#toggleBroken').hidden = !isEmotion;
@@ -894,8 +1019,24 @@
     $$('.hot-field').forEach((el) => {
       el.hidden = !isW2S;
     });
-    $('#boardTitle').textContent = isW2S ? '弱转强榜' : isYin ? '阴线吸筹榜' : isTrend ? '趋势龙头榜' : '情绪龙头榜';
-    $('#boardSub').textContent = isW2S
+    $('#patternPanel').hidden = !isPattern || !state.dashboard?.patternMeta;
+    $('#pullbackPanel').hidden = !isPullback || !state.dashboard?.pullbackMeta;
+    $('#boardTitle').textContent = isPullback
+      ? '人气回踩榜'
+      : isPattern
+      ? '启动形态榜'
+      : isW2S
+        ? '弱转强榜'
+        : isYin
+          ? '阴线吸筹榜'
+          : isTrend
+            ? '趋势龙头榜'
+            : '情绪龙头榜';
+    $('#boardSub').textContent = isPullback
+      ? '当下最热门题材 · 上升趋势 · 刚好回踩20日线 · 人气活跃'
+      : isPattern
+      ? '低位超跌 · 换手/日内弹性活跃 · 按未来3连板校准的启动分排序'
+      : isW2S
       ? '分歧洗盘 → 弱转强确认 · 热门题材（行业热度） · 按转强评分排序'
       : isYin
         ? '连续阴线 · 资金逆势净流入 · 按吸筹评分排序'
@@ -905,6 +1046,202 @@
     renderTableHead();
     if (!$('#weightPanel').hidden) renderWeightPanel();
     if (apply) applyScreen();
+  }
+
+  /* ---------------- 股票审视 ---------------- */
+
+  function openReviewModal() {
+    const modal = $('#reviewModal');
+    modal.hidden = false;
+    document.body.classList.add('review-open');
+    if (state.review.data) renderReview(state.review.data);
+    setTimeout(() => {
+      const input = $('#reviewInput');
+      if (input) {
+        input.focus();
+        if (!state.review.data) input.select();
+      }
+    }, 60);
+  }
+
+  function closeReviewModal() {
+    $('#reviewModal').hidden = true;
+    document.body.classList.remove('review-open');
+  }
+
+  function renderReviewError(message) {
+    $('#reviewBody').innerHTML = `<div class="review-error">
+      <b>无法完成审视：</b>${esc(message)}<br/>
+      请确认股票代码为 6 位 A 股代码（如 002657、600519、920505），且当前所选交易日有行情数据。
+    </div>`;
+  }
+
+  async function loadReview(rawCode) {
+    const code = String(rawCode || '').trim();
+    if (!code) {
+      renderReviewError('请输入股票代码');
+      $('#reviewInput').focus();
+      return;
+    }
+    state.review.code = code;
+    state.review.loading = true;
+    state.review.error = null;
+    const btn = $('#reviewForm button[type="submit"]');
+    if (btn) btn.disabled = true;
+    $('#reviewBody').innerHTML = `<div class="review-loading"><span></span>正在计算六模型评分与走势倾向…</div>`;
+    try {
+      const date = state.date || '';
+      const res = await fetch(
+        `/api/review?code=${encodeURIComponent(code)}${date ? `&date=${encodeURIComponent(date)}` : ''}`,
+        { cache: 'no-store' },
+      );
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json || json.ok === false) throw new Error(json?.error || `审视失败 (${res.status})`);
+      state.review.data = json;
+      renderReview(json);
+    } catch (err) {
+      state.review.error = err.message;
+      renderReviewError(err.message);
+    } finally {
+      state.review.loading = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function renderReview(d) {
+    const f = d.forecast || {};
+    const pctCls = pctClass(d.pct);
+    const num = (v, digits = 2) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(digits));
+    const flags = (d.flags || [])
+      .map((fl) => `<span class="flag flag-${escAttr(fl.type)}">${esc(fl.text)}</span>`)
+      .join('');
+    const scores = d.scores || [];
+    const modelCards = scores
+      .map((m) => {
+        const isBest = m.key === d.bestModel?.key;
+        const score = Number(m.score) || 0;
+        return `<div class="model-score ${isBest ? 'best' : ''}">
+          ${isBest ? '<span class="ms-best">最佳模型</span>' : ''}
+          <div class="ms-top">
+            <span class="ms-label">${esc(m.label)}</span>
+            <span class="ms-score">${score.toFixed(1)}<small class="grade grade-${escAttr(m.grade || 'D')}">${esc(m.grade || 'D')}</small></span>
+          </div>
+          <div class="ms-bar"><i style="width:${clamp(score, 0, 100)}%"></i></div>
+        </div>`;
+      })
+      .join('');
+
+    const levels = (list) =>
+      (list || []).length
+        ? list.map((x) => `<b>${num(x.price)}</b> <small style="color:var(--muted-2);font-weight:400">${esc(x.label)}</small>`).join('<br/>')
+        : '<b>—</b>';
+    const ind = f.indicators || {};
+    const indItems = [
+      ['MA5', num(ind.ma5)],
+      ['MA10', num(ind.ma10)],
+      ['MA20', num(ind.ma20)],
+      ['MA60', num(ind.ma60)],
+      ['MA20斜率', ind.slope20 != null ? fmtPct(ind.slope20) : '—'],
+      ['20日涨幅', ind.gain20 != null ? fmtPct(ind.gain20) : '—'],
+      ['RSI14', num(ind.rsi14, 1)],
+      ['ATR%', ind.atrPct != null ? `${num(ind.atrPct, 1)}%` : '—'],
+      ['量比(今/5日)', num(ind.volRatio)],
+      ['5日主力', ind.main5Yi != null ? fmtSignedNum(ind.main5Yi, '亿') : '—'],
+      ['换手率', ind.turnover != null ? `${num(ind.turnover, 1)}%` : '—'],
+      ['板块热度', num(ind.sectorHeat, 1)],
+    ];
+    const pos = (f.positives || []).map((x) => `<span class="pos">+ ${esc(x)}</span>`).join('');
+    const risk = (f.risks || []).map((x) => `<span class="risk">! ${esc(x)}</span>`).join('');
+    const themePill = d.theme?.hot
+      ? `<span class="pill theme" title="板块涨停≥2家或板块热度≥70">热门题材 · 热度 ${esc(d.theme.heat ?? '—')}</span>`
+      : '';
+
+    $('#reviewBody').innerHTML = `
+      <div class="review-stock-head">
+        <div>
+          <h3>${esc(d.name)}<span>${esc(d.code)}</span></h3>
+          <div class="review-tags">
+            <span class="pill">${esc(d.industry || '—')}</span>
+            <span class="pill ${marketPillClass(d.market)}">${esc(d.market || '—')}</span>
+            ${themePill}
+            ${flags}
+          </div>
+          <div class="forecast-meta" style="margin-top:6px">
+            数据日期 ${fmtDate(d.date)} · 流通市值 ${d.circMvYi != null ? `${esc(d.circMvYi)}亿` : '—'} · 成交额 ${d.amountYi != null ? `${esc(d.amountYi)}亿` : '—'} · 换手 ${d.turnover != null ? `${esc(d.turnover)}%` : '—'}
+          </div>
+        </div>
+        <div class="review-price ${pctCls}">
+          <b>${d.close != null ? Number(d.close).toFixed(2) : '—'}</b>
+          <span>${fmtPct(d.pct)}</span>
+          <em>${fmtDate(d.date)} 收盘</em>
+        </div>
+      </div>
+
+      ${
+        d.kline && d.kline.length > 1
+          ? `<section class="review-panel review-chart-panel">
+              <h4>60日 K 线 + 未来10日模型推演 <small>虚线为基准情景推演，非真实行情</small></h4>
+              <div class="review-kline-wrap">${klineSVG(d.kline, f, { id: 'reviewKlineSvg', crossId: 'reviewKxCross' })}</div>
+              <div class="kline-legend">
+                <span><i style="background:#f0c46a"></i>MA5</span>
+                <span><i style="background:#58c8ff"></i>MA10</span>
+                <span><i style="background:#a78bfa"></i>MA20</span>
+                <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>涨停日</span>
+                <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来10日模型推演（虚线）</span>
+                <span><i style="background:rgba(88,200,255,.2);height:8px;width:10px;vertical-align:0"></i>推演区间</span>
+              </div>
+            </section>`
+          : ''
+      }
+
+      <div class="review-grid">
+        <section class="review-panel">
+          <h4>六模型打分 <small>最佳：${esc(d.bestModel?.label || '—')} ${num(d.bestModel?.score, 1)} ${esc(d.bestModel?.grade || '')}</small></h4>
+          <div class="model-scores">${modelCards}</div>
+          <div class="review-actions">
+            <button class="btn-ghost" data-review-open="${escAttr(d.code)}">查看完整档案</button>
+            <button class="btn-ghost" data-review-again>换一只股票</button>
+          </div>
+        </section>
+
+        <section class="review-panel">
+          <h4>10日走势倾向 <small>规则化判断，非统计保证</small></h4>
+          <div class="forecast-head">
+            <span class="bias ${escAttr(f.biasKey || 'neutral')}">${esc(f.bias || '震荡')}</span>
+            <div class="forecast-meta">
+              倾向评分 <b>${num(f.score, 1)}</b> / 100 · 置信度 <b>${esc(f.confidence || '低')}</b>（${num(f.confidenceScore, 0)}）
+            </div>
+          </div>
+          <div class="prob-bar">
+            <i class="up" style="width:${Number(f.upProb) || 0}%"></i>
+            <i class="side" style="width:${Number(f.sideProb) || 0}%"></i>
+            <i class="down" style="width:${Number(f.downProb) || 0}%"></i>
+          </div>
+          <div class="prob-legend">
+            <span>上行 <b>${Number(f.upProb) || 0}%</b></span>
+            <span>震荡 <b>${Number(f.sideProb) || 0}%</b></span>
+            <span>下行 <b>${Number(f.downProb) || 0}%</b></span>
+          </div>
+          <div class="forecast-levels">
+            <div class="level-box"><span>10日推演区间（ATR）</span><b>${num(f.expectedLow)} – ${num(f.expectedHigh)}</b></div>
+            <div class="level-box"><span>区间幅度</span><b>约 ±${num((Number(f.expectedRangePct) || 0) / 2, 1)}%</b></div>
+            <div class="level-box"><span>支撑</span>${levels(f.support)}</div>
+            <div class="level-box"><span>压力</span>${levels(f.resistance)}</div>
+          </div>
+          <p class="forecast-summary">${esc(f.summary || '暂无走势判断')}</p>
+          <div class="signal-list">${pos}${risk}</div>
+        </section>
+      </div>
+
+      <div class="review-indicators">
+        ${indItems
+          .map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`)
+          .join('')}
+      </div>
+      <div class="review-disclaimer">
+        <b>说明：</b>${esc(f.disclaimer || '规则化倾向判断，不构成投资建议。')}
+        模型评分来自情绪/趋势/阴线/弱转强/启动形态/人气回踩；走势倾向综合均线结构、动量、资金、量能、题材与模型最佳分。预测不保证准确，请独立判断并控制风险。
+      </div>`;
   }
 
   /* ---------------- Detail drawer ---------------- */
@@ -925,6 +1262,8 @@
             trend: state.weights.trend,
             yin: state.weights.yin,
             w2s: state.weights.w2s,
+            pattern: state.weights.pattern,
+            pullback: state.weights.pullback,
           }),
         );
         d = await api(
@@ -965,8 +1304,17 @@
     const trendActive = d.mode === 'trend' ? 'active' : '';
     const yinActive = d.mode === 'yin' ? 'active' : '';
     const w2sActive = d.mode === 'w2s' ? 'active' : '';
+    const patternActive = d.mode === 'pattern' ? 'active' : '';
+    const pullbackActive = d.mode === 'pullback' ? 'active' : '';
     const yinData = d.yin || null;
     const w2sData = d.w2s || null;
+    const patternData = d.pattern || null;
+    const patternMeta = d.patternMeta || null;
+    const isPatternMode = d.mode === 'pattern';
+    const pullbackData = d.pullback || null;
+    const pullbackMeta = d.pullbackMeta || null;
+    const isPullbackMode = d.mode === 'pullback';
+    const forecastData = d.forecast || null;
 
     const metrics = [
       ['流通市值', d.stats?.circMvYi != null ? `${d.stats.circMvYi}亿` : '—', ''],
@@ -1007,6 +1355,12 @@
           <b>${p.board}板</b><em class="${pctClass(p.pct)}">${fmtPct(p.pct)}</em></button>`,
       )
       .join('');
+
+    const pMed = (key, mul = 1, suffix = '', digits = 1) => {
+      const s = patternMeta?.stats?.[key];
+      if (!s || s.median == null) return '—';
+      return `${(Number(s.median) * mul).toFixed(digits)}${suffix}`;
+    };
 
     $('#drawerBody').innerHTML = `
       <div class="d-head">
@@ -1051,6 +1405,20 @@
               ? `<div class="d-score ${w2sActive}"><span>弱转强</span><b>${(d.w2sScore ?? 0).toFixed(1)}</b><i class="grade grade-${
                   d.w2sGrade || 'D'
                 }">${d.w2sGrade || 'D'}</i></div>`
+              : ''
+          }
+          ${
+            patternData && isPatternMode
+              ? `<div class="d-score ${patternActive}"><span>启动形态</span><b>${(d.patternScore ?? 0).toFixed(1)}</b><i class="grade grade-${
+                  d.patternGrade || 'D'
+                }">${d.patternGrade || 'D'}</i></div>`
+              : ''
+          }
+          ${
+            pullbackData && isPullbackMode
+              ? `<div class="d-score ${pullbackActive}"><span>人气回踩</span><b>${(d.pullbackScore ?? 0).toFixed(1)}</b><i class="grade grade-${
+                  d.pullbackGrade || 'D'
+                }">${d.pullbackGrade || 'D'}</i></div>`
               : ''
           }
         </div>
@@ -1111,15 +1479,94 @@
           : ''
       }
 
+      ${
+        patternData && isPatternMode
+          ? `<div class="pattern-strip">
+              <div class="pattern-node">
+                <span>龙头样本</span>
+                <b>${patternMeta ? `${patternMeta.sampleCount} 次 · ${patternMeta.stockCount} 股` : '—'}</b>
+                <small>${patternMeta ? `${patternMeta.minRun}连板+ · 首板前${patternMeta.window}日` : '—'}</small>
+              </div>
+              <div class="pattern-arrow">≈</div>
+              <div class="pattern-node">
+                <span>样本中位</span>
+                <b>振幅 ${pMed('amp10', 1, '%')} · 量比 ${pMed('volRatio', 1, '', 2)}</b>
+                <small>均线粘合 ${pMed('maDisp', 1, '%')} · 距高 ${pMed('highDist', 1, '%')}</small>
+              </div>
+              <div class="pattern-arrow">→</div>
+              <div class="pattern-node active">
+                <span>当前形态</span>
+                <b>振幅 ${patternData.amp10}% · 量比 ${patternData.volRatio ?? '—'}</b>
+                <small>均线粘合 ${patternData.maDisp ?? '—'}% · 距高 ${patternData.highDist ?? '—'}%</small>
+              </div>
+            </div>`
+          : ''
+      }
+
+      ${
+        pullbackData && isPullbackMode
+          ? `<div class="pattern-strip">
+              <div class="pattern-node">
+                <span>上升趋势</span>
+                <b>MA20 ${pullbackData.ma20} · 较5日前 +${pullbackData.ma20Slope5}%</b>
+                <small>MA20高于MA60 ${pullbackData.maPremium}% · 20日 ${fmtPct(d.gain20)}</small>
+              </div>
+              <div class="pattern-arrow">→</div>
+              <div class="pattern-node active">
+                <span>回踩20日线</span>
+                <b>距MA20 ${pullbackData.distMa20 >= 0 ? '+' : ''}${pullbackData.distMa20}% · 最低 ${pullbackData.lowTouchPct >= 0 ? '+' : ''}${pullbackData.lowTouchPct}%</b>
+                <small>昨日高于MA20 ${pullbackData.prevDev}% · 较10日高 ${pullbackData.pullbackFromHigh}%</small>
+              </div>
+              <div class="pattern-arrow">+</div>
+              <div class="pattern-node">
+                <span>人气 · 热门题材</span>
+                <b>换手 ${d.turnover ?? '—'}% · 成交额 ${d.stats?.amountYi ?? '—'}亿</b>
+                <small>${esc(d.industry)} #${pullbackData.hotRank} · 热度 ${pullbackData.sectorHeat} · 近10日涨停 ${d.limit10}次</small>
+              </div>
+            </div>`
+          : ''
+      }
+
+      ${
+        forecastData
+          ? (() => {
+              const fd = forecastData;
+              const sup = (fd.support || []).map((x) => `${x.price}(${x.label})`).join(' / ') || '—';
+              const res = (fd.resistance || []).map((x) => `${x.price}(${x.label})`).join(' / ') || '—';
+              const pos = (fd.positives || []).map((x) => `<span class="pos">+ ${esc(x)}</span>`).join('');
+              const risk = (fd.risks || []).map((x) => `<span class="risk">! ${esc(x)}</span>`).join('');
+              return `<div class="d-forecast ${escAttr(fd.biasKey || 'neutral')}">
+                <div class="d-fc-head">
+                  <div class="d-fc-title">
+                    <span>未来${fd.horizon || 10}日走势预测</span>
+                    <span class="bias ${escAttr(fd.biasKey || 'neutral')}">${esc(fd.bias || '震荡')}</span>
+                  </div>
+                  <div class="d-fc-meta">
+                    倾向评分 <b>${Number(fd.score) || 0}</b>/100 · 置信度 <b>${esc(fd.confidence || '低')}</b> · 上行/震荡/下行
+                    <b>${Number(fd.upProb) || 0}% / ${Number(fd.sideProb) || 0}% / ${Number(fd.downProb) || 0}%</b>
+                  </div>
+                </div>
+                <p class="d-fc-summary">${esc(fd.summary || '')}</p>
+                <div class="d-fc-levels">
+                  <span>10日区间 <b>${fd.expectedLow ?? '—'} – ${fd.expectedHigh ?? '—'}</b></span>
+                  <span>支撑 <b>${esc(sup)}</b></span>
+                  <span>压力 <b>${esc(res)}</b></span>
+                </div>
+                <div class="signal-list">${pos}${risk}</div>
+              </div>`;
+            })()
+          : ''
+      }
+
       <section class="d-panel">
         <div class="d-panel-head">
-          <h3>60日 K 线</h3>
+          <h3>60日 K 线 + 未来10日模型推演</h3>
           <span>涨停 ${d.limit30} 次 / 30日 · 当前 ${
             d.yin?.days > 0 ? `${d.yin.days}连阴` : esc(d.boardLabel)
           }</span>
         </div>
         <div class="kline-wrap" id="klineWrap">
-          ${klineSVG(d.kline)}
+          ${klineSVG(d.kline, forecastData)}
           <div class="kline-tip" id="klineTip"></div>
         </div>
         <div class="kline-legend">
@@ -1127,14 +1574,25 @@
           <span><i style="background:#58c8ff"></i>MA10</span>
           <span><i style="background:#a78bfa"></i>MA20</span>
           <span><i style="background:#f0c46a;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>涨停日</span>
+          <span><i style="background:#58c8ff;height:5px;width:5px;border-radius:50%;vertical-align:0"></i>未来10日模型推演（虚线）</span>
+          <span><i style="background:rgba(88,200,255,.2);height:8px;width:10px;vertical-align:0"></i>推演区间</span>
         </div>
       </section>
 
-      <div class="d-factors ${w2sData && yinData?.days > 0 ? 'four' : (yinData?.days > 0 || w2sData) ? '' : 'two'}">
+      <div class="d-factors ${(() => {
+        const all = ['emotion', 'trend'];
+        if (yinData?.days > 0) all.push('yin');
+        if (w2sData) all.push('w2s');
+        if (patternData && isPatternMode) all.push('pattern');
+        if (pullbackData && isPullbackMode) all.push('pullback');
+        return all.length >= 4 ? 'four' : all.length === 2 ? 'two' : '';
+      })()}">
         ${(() => {
           const all = ['emotion', 'trend'];
           if (yinData?.days > 0) all.push('yin');
           if (w2sData) all.push('w2s');
+          if (patternData && isPatternMode) all.push('pattern');
+          if (pullbackData && isPullbackMode) all.push('pullback');
           const order = [d.mode, ...all.filter((m) => m !== d.mode)];
           return [...new Set(order)].map((m) => factorColumn(m, d)).join('');
         })()}
@@ -1184,7 +1642,7 @@
         评分仅用于复盘研究，不构成投资建议。
       </div>`;
 
-    attachKlineHover(d.kline);
+    attachKlineHover(d.kline, forecastData?.futureKline);
   }
 
   function seatPanelHTML(d) {
@@ -1277,47 +1735,49 @@
   }
 
   function factorColumn(mode, d) {
-    const scores =
-      mode === 'emotion'
-        ? d.emotionFactors
-        : mode === 'trend'
-          ? d.trendFactors
-          : mode === 'yin'
-            ? d.yinFactors
-            : d.w2sFactors;
-    const weights =
-      mode === 'emotion'
-        ? d.emotionWeights
-        : mode === 'trend'
-          ? d.trendWeights
-          : mode === 'yin'
-            ? d.yinWeights
-            : d.w2sWeights;
+    const scores = {
+      emotion: d.emotionFactors,
+      trend: d.trendFactors,
+      yin: d.yinFactors,
+      w2s: d.w2sFactors,
+      pattern: d.patternFactors,
+      pullback: d.pullbackFactors,
+    }[mode];
+    const weights = {
+      emotion: d.emotionWeights,
+      trend: d.trendWeights,
+      yin: d.yinWeights,
+      w2s: d.w2sWeights,
+      pattern: d.patternWeights,
+      pullback: d.pullbackWeights,
+    }[mode];
     const total =
-      (mode === 'emotion'
-        ? d.emotionScore
-        : mode === 'trend'
-          ? d.trendScore
-          : mode === 'yin'
-            ? d.yinScore
-            : d.w2sScore) ?? 0;
+      {
+        emotion: d.emotionScore,
+        trend: d.trendScore,
+        yin: d.yinScore,
+        w2s: d.w2sScore,
+        pattern: d.patternScore,
+        pullback: d.pullbackScore,
+      }[mode] ?? 0;
     const grade =
-      (mode === 'emotion'
-        ? d.emotionGrade
-        : mode === 'trend'
-          ? d.trendGrade
-          : mode === 'yin'
-            ? d.yinGrade
-            : d.w2sGrade) || 'D';
+      {
+        emotion: d.emotionGrade,
+        trend: d.trendGrade,
+        yin: d.yinGrade,
+        w2s: d.w2sGrade,
+        pattern: d.patternGrade,
+        pullback: d.pullbackGrade,
+      }[mode] || 'D';
     const active = d.mode === mode ? 'active' : '';
-    const label =
-      mode === 'emotion'
-        ? '情绪龙头模型'
-        : mode === 'trend'
-          ? '趋势龙头模型'
-          : mode === 'yin'
-            ? '阴线吸筹模型'
-            : '弱转强模型';
+    const label = {
+      emotion: '情绪龙头模型',
+      trend: '趋势龙头模型',
+      yin: '阴线吸筹模型',
+      w2s: '弱转强模型',
+      pattern: '启动形态模型',
+      pullback: '人气回踩模型',
+    }[mode];
     const rows = WEIGHT_META[mode]
       .map(([key, name]) => {
         const val = Number(scores?.[key] ?? 0);
@@ -1340,8 +1800,12 @@
 
   /* ---------------- Charts ---------------- */
 
-  function klineSVG(kline) {
+  function klineSVG(kline, forecast, opts = {}) {
     if (!kline || kline.length < 2) return '<div class="empty-mini">暂无 K 线数据</div>';
+    const future = (forecast?.futureKline || []).slice(0, 10).filter((b) => Number.isFinite(Number(b.close)));
+    const all = [...kline, ...future];
+    const histN = kline.length;
+    const n = all.length;
     const W = 880;
     const H = 350;
     const L = 6;
@@ -1351,14 +1815,13 @@
     const VH = 42;
     const GAP = 16;
     const priceH = H - T - B - VH - GAP;
-    const n = kline.length;
     const innerW = W - L - R;
     const step = innerW / n;
-    const bodyW = Math.max(1.5, Math.min(9, step * 0.56));
-    const closes = kline.map((k) => k.close);
+    const bodyW = Math.max(1.2, Math.min(9, step * 0.56));
+    const closes = kline.map((k) => Number(k.close));
     const ma = (p) => {
       const out = [];
-      for (let i = 0; i < n; i += 1) {
+      for (let i = 0; i < histN; i += 1) {
         if (i < p - 1) {
           out.push(null);
           continue;
@@ -1372,8 +1835,10 @@
     const ma5 = ma(5);
     const ma10 = ma(10);
     const ma20 = ma(20);
-    const highs = kline.map((k) => k.high).filter((v) => v != null);
-    const lows = kline.map((k) => k.low).filter((v) => v != null);
+    const highs = all.map((k) => Number(k.high)).filter((v) => Number.isFinite(v));
+    const lows = all.map((k) => Number(k.low)).filter((v) => Number.isFinite(v));
+    if (forecast?.expectedHigh != null) highs.push(Number(forecast.expectedHigh));
+    if (forecast?.expectedLow != null) lows.push(Number(forecast.expectedLow));
     const maVals = [...ma5, ...ma10, ...ma20].filter((v) => v != null);
     let maxP = Math.max(...highs, ...maVals);
     let minP = Math.min(...lows, ...maVals);
@@ -1384,6 +1849,7 @@
     const x = (i) => L + step * (i + 0.5);
     const volTop = T + priceH + GAP;
     const maxVol = Math.max(...kline.map((k) => k.amountYi || 0), 1) || 1;
+    const boundaryX = L + step * histN;
 
     const grid = [0, 1, 2, 3, 4]
       .map((i) => {
@@ -1398,17 +1864,23 @@
       })
       .join('');
 
-    const dateLabelEvery = Math.ceil(n / 7);
-    const dateLabels = kline
+    const dateLabelEvery = Math.ceil(histN / 7);
+    const dateLabels = all
       .map((k, i) => {
-        if (i % dateLabelEvery !== 0 && i !== n - 1) return '';
+        if (i >= histN) {
+          if (i !== histN && i !== n - 1 && i !== histN + 4) return '';
+          return `<text x="${x(i).toFixed(1)}" y="${H - 4}" fill="#58c8ff" font-size="8.5" text-anchor="middle" font-family="Bahnschrift,Consolas,monospace">${esc(
+            k.date,
+          )}</text>`;
+        }
+        if (i % dateLabelEvery !== 0 && i !== histN - 1) return '';
         return `<text x="${x(i).toFixed(1)}" y="${H - 4}" fill="#5e6b7f" font-size="8.5" text-anchor="middle" font-family="Bahnschrift,Consolas,monospace">${fmtDateShort(
           k.date,
         )}</text>`;
       })
       .join('');
 
-    const candles = kline
+    const candles = all
       .map((k, i) => {
         const up = k.close >= k.open;
         const color = up ? '#ff4d63' : '#21c795';
@@ -1416,6 +1888,16 @@
         const top = y(Math.max(k.open, k.close));
         const bottom = y(Math.min(k.open, k.close));
         const bodyH = Math.max(1, bottom - top);
+        if (i >= histN) {
+          return `<g opacity=".8">
+            <line x1="${cx}" y1="${y(k.high).toFixed(1)}" x2="${cx}" y2="${y(k.low).toFixed(
+              1,
+            )}" stroke="${color}" stroke-width="1" stroke-dasharray="2 2" opacity=".9"/>
+            <rect x="${(cx - bodyW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${bodyH.toFixed(
+              1,
+            )}" fill="${color}" fill-opacity=".26" stroke="${color}" stroke-width=".8" stroke-dasharray="2 2" rx="0.6"/>
+          </g>`;
+        }
         const volH = Math.max(1, ((k.amountYi || 0) / maxVol) * VH);
         const marker = k.sealed
           ? `<circle cx="${cx}" cy="${(y(k.high) - 6).toFixed(1)}" r="2.2" fill="#f0c46a"/>`
@@ -1449,8 +1931,25 @@
       return `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.2" opacity=".92"/>`;
     };
 
-    return `<svg id="klineSvg" class="kline-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+    const band =
+      future.length && forecast?.expectedHigh != null && forecast?.expectedLow != null
+        ? `<rect x="${boundaryX.toFixed(1)}" y="${y(Number(forecast.expectedHigh)).toFixed(1)}" width="${(
+            step * future.length
+          ).toFixed(1)}" height="${Math.abs(
+            y(Number(forecast.expectedLow)) - y(Number(forecast.expectedHigh)),
+          ).toFixed(1)}" fill="rgba(88,200,255,.055)" stroke="rgba(88,200,255,.22)" stroke-width=".8" stroke-dasharray="3 3"/>`
+        : '';
+    const divider = future.length
+      ? `<line x1="${boundaryX.toFixed(1)}" y1="${T}" x2="${boundaryX.toFixed(1)}" y2="${(volTop + VH).toFixed(
+          1,
+        )}" stroke="rgba(240,196,106,.45)" stroke-dasharray="3 3"/>
+         <text x="${(boundaryX + 4).toFixed(1)}" y="${(T + 10).toFixed(1)}" fill="#58c8ff" font-size="8" font-family="Bahnschrift,Consolas,monospace">模型推演</text>`
+      : '';
+
+    return `<svg id="${escAttr(opts.id || 'klineSvg')}" class="kline-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
       ${grid}
+      ${band}
+      ${divider}
       <line x1="${L}" y1="${volTop}" x2="${W - R}" y2="${volTop}" stroke="rgba(38,50,70,.35)"/>
       <text x="${W - R + 8}" y="${volTop + 10}" fill="#5e6b7f" font-size="8" font-family="Bahnschrift,Consolas,monospace">VOL</text>
       ${candles}
@@ -1458,19 +1957,20 @@
       ${path(ma10, '#58c8ff')}
       ${path(ma20, '#a78bfa')}
       ${dateLabels}
-      <line id="kxCross" x1="0" y1="${T}" x2="0" y2="${volTop + VH}" stroke="rgba(240,196,106,.45)" stroke-dasharray="3 3" opacity="0"/>
+      <line id="${escAttr(opts.crossId || 'kxCross')}" x1="0" y1="${T}" x2="0" y2="${volTop + VH}" stroke="rgba(240,196,106,.45)" stroke-dasharray="3 3" opacity="0"/>
     </svg>`;
   }
 
-  function attachKlineHover(chartData) {
+  function attachKlineHover(chartData, futureData) {
     const svg = $('#klineSvg');
     const tip = $('#klineTip');
     const wrap = $('#klineWrap');
-    if (!svg || !tip || !wrap || !chartData || chartData.length < 2) return;
+    const data = [...(chartData || []), ...(futureData || [])];
+    if (!svg || !tip || !wrap || data.length < 2) return;
     const W = 880;
     const L = 6;
     const R = 56;
-    const n = chartData.length;
+    const n = data.length;
     const step = (W - L - R) / n;
     const cross = $('#kxCross');
     const showAt = (e) => {
@@ -1484,11 +1984,13 @@
         cross.setAttribute('x2', cx.toFixed(1));
         cross.setAttribute('opacity', '1');
       }
-      const k = chartData[i];
-      tip.innerHTML = `<div class="tip-title">${fmtDate(k.date)}</div>
+      const k = data[i];
+      tip.innerHTML = `<div class="tip-title">${k.forecast ? `模型推演 ${esc(k.date)}` : fmtDate(k.date)}${
+        k.forecast ? ' <span style="color:#58c8ff">预测</span>' : ''
+      }</div>
         <div>开 <b>${Number(k.open).toFixed(2)}</b>　收 <b class="${pctClass(k.pct)}">${Number(k.close).toFixed(2)}</b></div>
         <div>高 <b>${Number(k.high).toFixed(2)}</b>　低 <b>${Number(k.low).toFixed(2)}</b></div>
-        <div>涨幅 <b class="${pctClass(k.pct)}">${fmtPct(k.pct)}</b>　额 <b>${k.amountYi != null ? k.amountYi : '—'}亿</b></div>
+        <div>涨幅 <b class="${pctClass(k.pct)}">${fmtPct(k.pct)}</b>　${k.forecast ? '基准情景推演' : `额 <b>${k.amountYi != null ? k.amountYi : '—'}亿</b>`}</div>
         ${k.sealed ? `<div style="color:var(--gold)">${k.board}连板涨停</div>` : ''}`;
       const wrapRect = wrap.getBoundingClientRect();
       const px = e.clientX - wrapRect.left;
@@ -1543,6 +2045,29 @@
       applyScreen();
     });
     $('#refreshBtn').addEventListener('click', handleRefresh);
+    $('#reviewBtn').addEventListener('click', openReviewModal);
+    $('#reviewClose').addEventListener('click', closeReviewModal);
+    $('#reviewModal').addEventListener('click', (e) => {
+      if (e.target === $('#reviewModal')) {
+        closeReviewModal();
+        return;
+      }
+      const open = e.target.closest('[data-review-open]');
+      if (open) {
+        const code = open.dataset.reviewOpen;
+        closeReviewModal();
+        openStock(code);
+        return;
+      }
+      if (e.target.closest('[data-review-again]')) {
+        $('#reviewInput').focus();
+        $('#reviewInput').select();
+      }
+    });
+    $('#reviewForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadReview($('#reviewInput').value);
+    });
     $('#weightsBtn').addEventListener('click', () => toggleWeightPanel());
     $('#weightApply').addEventListener('click', () => {
       applyScreen();
@@ -1594,7 +2119,8 @@
     $('#drawerOverlay').addEventListener('click', closeDrawer);
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if ($('#drawer').classList.contains('open')) closeDrawer();
+        if (!$('#reviewModal').hidden) closeReviewModal();
+        else if ($('#drawer').classList.contains('open')) closeDrawer();
       }
     });
     $('#stockList').addEventListener('click', (e) => {
